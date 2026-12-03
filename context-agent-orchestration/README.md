@@ -140,6 +140,8 @@ jobs:
 
 Run `personas` in the same job if the change touches grants or routing, and move the alias (`SET ALIAS` in `lab/deploy_agents.py`) only after the gate passes.
 
+`agents` updates existing agents in place, so evaluation runs, Observability traces and grants survive a redeploy: an unchanged spec is skipped, a changed spec becomes a new version, the alias moves to it, and the old version stays unaliased (comment `superseded by VERSION$N`) for rollback. `bash demo.sh agents --recreate` rebuilds the agents from `VERSION$1` and drops that history.
+
 Besides per-test-case thresholds, the gate holds two comparisons: P2_EXPLICIT beats P1_THIN on routing, and V2_ONTOLOGY beats V1_GOVERNED_SV on contested meaning (same semantic view, so the difference is the ontology's).
 
 To gate a candidate profile version before its alias moves, hold it to P2_EXPLICIT's thresholds: `uv run python lab/run_evals.py --gate --gate-variant <VERSION>`. As a check that the gate catches regressions, `--gate-variant P1_THIN` fails 3 of its 4 profile thresholds and exits 1. `bash demo.sh smoke` is the fast pre-check: 12 checks of both MCP servers and the Agent API as every persona against the grants, in about a minute.

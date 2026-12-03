@@ -5,12 +5,16 @@ per context layer) and MERIDIAN_PROFILE (P1_THIN and P2_EXPLICIT).
     python lab/deploy_agents.py                 # everything
     python lab/deploy_agents.py --steps mi      # after the ontology or Sense context becomes available
     python lab/deploy_agents.py --steps profile
+    python lab/deploy_agents.py --recreate      # drop history and rebuild from VERSION$1
 
-Each agent is created from a spec on an SSE stage, its first version is committed and the duplicate
-dropped, the remaining specs are added as versions, and every version gets an alias. V2 needs the
+A new agent is created from the first spec on an SSE stage, its first version is committed and the
+duplicate dropped, the remaining specs are added as versions, and every version gets an alias.
+An agent that already exists is updated in place, so its evaluation runs, Observability traces and
+grants survive a redeploy: an alias whose spec is unchanged is left alone, a changed spec becomes a
+new version and the alias moves to it (the old version stays, unaliased, for rollback). V2 needs the
 Business Ontology domain (lab/ontology.sql); V3 needs a Cortex Sense context (lab/sense). When either
-is missing that version is skipped and V4 is built without the missing tool. CREATE OR REPLACE drops
-grants, so ./demo.sh agents re-runs lab/access.sql afterwards.
+is missing that version is skipped and V4 is built without the missing tool. ./demo.sh agents
+re-runs lab/access.sql afterwards, which a --recreate needs because CREATE OR REPLACE drops grants.
 """
 import argparse
 import json
@@ -135,18 +139,26 @@ def latest_version(c, fqn):
     return max(named, key=lambda n: int(n.split("$")[1]))
 
 
-def deploy_versioned(c, fqn, plan, comment, display_name, default_alias):
-    """plan: [(alias, spec_dir, spec_dict)]. First spec creates the agent; the rest are versions."""
-    for _, d, spec in plan:
-        stage_spec(c, d, spec)
+def agent_exists(c, fqn):
+    db, schema, name = fqn.split(".")
+    return bool(c.q(f"SHOW AGENTS LIKE '{name}' IN SCHEMA {db}.{schema}"))
+
+
+def set_default(c, fqn, default_alias):
+    for r in versions(c, fqn):
+        if str(r.get("alias") or "").upper() == default_alias:
+            c.q(f"ALTER AGENT {fqn} SET DEFAULT_VERSION = '{r['name']}'")
+            print(f"    default version: {r['name']} ({default_alias})")
+
+
+def create_versioned(c, fqn, plan, comment, display_name, default_alias):
+    """First spec creates the agent (VERSION$1); the rest are added as versions."""
     first_alias, first_dir, _ = plan[0]
     c.q(f"CREATE OR REPLACE AGENT {fqn} COMMENT = '{comment}' PROFILE = '{{\"display_name\": \"{display_name}\"}}' "
         f"FROM {STAGE}/{first_dir}/")
-    # CREATE makes VERSION$1 plus a LIVE copy; ADD VERSION FROM fails while LIVE exists, so commit and drop the duplicate.
+    # CREATE makes VERSION$1 plus a LIVE copy; ADD VERSION FROM fails while LIVE exists, so commit it away.
     c.q(f"ALTER AGENT {fqn} COMMIT COMMENT = 'duplicate of VERSION$1'")
     dup = latest_version(c, fqn)
-    if dup != "VERSION$1":
-        c.q(f"ALTER AGENT {fqn} DROP VERSION {dup}", check=False)
     c.q(f"ALTER AGENT {fqn} MODIFY VERSION VERSION$1 SET ALIAS = {first_alias}")
     c.q(f"ALTER AGENT {fqn} MODIFY VERSION VERSION$1 SET COMMENT = '{first_alias}'")
     print(f"    VERSION$1 -> {first_alias}")
@@ -155,13 +167,49 @@ def deploy_versioned(c, fqn, plan, comment, display_name, default_alias):
         v = latest_version(c, fqn)
         c.q(f"ALTER AGENT {fqn} MODIFY VERSION {v} SET ALIAS = {alias}")
         print(f"    {v} -> {alias}")
-    for r in versions(c, fqn):
-        if default_alias in str(r.get("alias") or r.get("aliases") or "").upper():
-            c.q(f"ALTER AGENT {fqn} SET DEFAULT_VERSION = '{r['name']}'")
-            print(f"    default version: {r['name']} ({default_alias})")
+    set_default(c, fqn, default_alias)
+    # The duplicate is the default until set_default moves it, and the default cannot be dropped.
+    if dup != "VERSION$1":
+        c.q(f"ALTER AGENT {fqn} DROP VERSION {dup}")
 
 
-def step_mi(c):
+def update_versioned(c, fqn, plan, comment, display_name, default_alias):
+    """Keeps the agent object, so its evaluation runs, traces and grants survive. Only changed specs
+    become new versions; the alias moves and the old version is kept for rollback."""
+    c.q(f"ALTER AGENT {fqn} SET COMMENT = '{comment}', PROFILE = '{{\"display_name\": \"{display_name}\"}}'")
+    current = {str(r["alias"]).upper(): r for r in versions(c, fqn) if r.get("alias")}
+    for alias, d, spec in plan:
+        old = current.get(alias)
+        if old and json.loads(old["agent_spec"]) == spec:
+            print(f"    {old['name']} -> {alias} (unchanged)")
+            continue
+        # SHOW VERSIONS lists LIVE with an empty name; only its spec path says so.
+        live = any(str(r.get("spec_file_path") or "").rstrip("/").endswith("/versions/live") for r in versions(c, fqn))
+        if live:
+            # A Snowsight edit leaves a LIVE draft, which blocks ADD VERSION FROM; the repo spec wins.
+            c.q(f"ALTER AGENT {fqn} MODIFY LIVE VERSION SET SPECIFICATION = $${json.dumps(spec)}$$")
+            c.q(f"ALTER AGENT {fqn} COMMIT COMMENT = '{alias}'")
+        else:
+            c.q(f"ALTER AGENT {fqn} ADD VERSION FROM {STAGE}/{d}/ COMMENT = '{alias}'")
+        v = latest_version(c, fqn)
+        c.q(f"ALTER AGENT {fqn} MODIFY VERSION {v} SET ALIAS = {alias}")
+        if old:
+            c.q(f"ALTER AGENT {fqn} MODIFY VERSION {old['name']} SET COMMENT = '{alias} (superseded by {v})'")
+        print(f"    {v} -> {alias}" + (f" (was {old['name']})" if old else " (new)"))
+    set_default(c, fqn, default_alias)
+
+
+def deploy_versioned(c, fqn, plan, comment, display_name, default_alias, recreate=False):
+    """plan: [(alias, spec_dir, spec_dict)]."""
+    for _, d, spec in plan:
+        stage_spec(c, d, spec)
+    if recreate or not agent_exists(c, fqn):
+        create_versioned(c, fqn, plan, comment, display_name, default_alias)
+    else:
+        update_versioned(c, fqn, plan, comment, display_name, default_alias)
+
+
+def step_mi(c, recreate=False):
     print("• MERCHANT_INTELLIGENCE_AGENT")
     has_ont, has_sense = ontology_ready(c), sense_ready(c)
     print(f"    business ontology: {'yes' if has_ont else 'no (run ./demo.sh ontology)'}   "
@@ -182,13 +230,13 @@ def step_mi(c):
                     spec.pop("experimental", None)
         plan.append((alias, d, spec))
     deploy_versioned(c, MI, plan, "Meridian Merchant Intelligence: one tagged version per context layer",
-                     "Merchant Intelligence", "V4_INSTRUCTIONS")
+                     "Merchant Intelligence", "V4_INSTRUCTIONS", recreate)
     skipped = [a for a, _ in MI_VERSIONS if a not in [p[0] for p in plan]]
     if skipped:
         print(f"    skipped {', '.join(skipped)}; rerun ./demo.sh agents once the feature is available.")
 
 
-def step_profile(c):
+def step_profile(c, recreate=False):
     print("• MERIDIAN_PROFILE")
     plan = [(alias, d, load_spec(d)) for alias, d in PROFILE_VERSIONS]
     for _, _, spec in plan:
@@ -199,12 +247,14 @@ def step_profile(c):
         if bad:
             sys.exit(f"profile subagent entries incomplete: {bad}")
     deploy_versioned(c, PROFILE, plan, "Meridian Assist profile: routes to the five Meridian specialists",
-                     "Meridian Assist", "P2_EXPLICIT")
+                     "Meridian Assist", "P2_EXPLICIT", recreate)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--steps", default="wide_sv,mi,profile", help="comma-separated subset of wide_sv,mi,profile")
+    p.add_argument("--recreate", action="store_true",
+                   help="CREATE OR REPLACE the agents (drops evaluation runs, traces and grants)")
     p.add_argument("-c", "--connection", default=None)
     a = p.parse_args()
     c = Sf(a.connection)
@@ -212,9 +262,9 @@ def main():
     if "wide_sv" in steps:
         step_wide_sv(c)
     if "mi" in steps:
-        step_mi(c)
+        step_mi(c, a.recreate)
     if "profile" in steps:
-        step_profile(c)
+        step_profile(c, a.recreate)
     print("\nDone. Re-apply grants and MCP servers: ./demo.sh agents does this (lab/access.sql).")
 
 
