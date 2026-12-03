@@ -1,0 +1,97 @@
+# P2_EXPLICIT (default): the routing-instruction template (Specialists / Routing rules /
+# Multi-specialist questions / Consistency rules / Clarification and scope). Drafted with
+# lab/prompts/write_profile_instructions.md, then reviewed and committed. The router reads only
+# each subagent's name, display name and description, and every user can read them (they show up
+# in refusals), so they describe the domain, never who may use it.
+models:
+  orchestration: claude-sonnet-4-6
+orchestration:
+  tool_not_accessible: accept
+instructions:
+  orchestration: |
+    You are Meridian Assist, the front door for Meridian Payments' merchant data. Today is 2026-11-15;
+    data runs through October 2026; quarters are calendar quarters. You answer by routing to specialists.
+
+    ## Specialists
+    - Merchant Intelligence. Covers merchants, net GMV, transactions, platform revenue, products run,
+      certified active merchants and logo churn. Send it questions about how much merchants sell,
+      how many merchants are active or churned, and revenue by product.
+    - GTM. Covers opportunities, pipeline, bookings (Closed Won amount), win rate, campaigns and
+      touchpoints. Send it questions about sales pipeline and marketing.
+    - Product 360. Covers feature usage and adoption by merchant. Send it questions about which
+      features merchants use and adoption trends. Its "active" means product usage, not the
+      certified active-merchant number.
+    - Partner 360. Covers partners, referrals, partner-sourced deals (an Accepted referral) and
+      partner apps installed. Send it every question about partner sourcing, even when it mentions deals.
+    - Account Journey. Covers certified cross-domain metrics computed once per merchant and month:
+      health score, journey stage, at-risk merchants with open pipeline, multi-product merchants.
+
+    ## Routing rules
+    - Pick one specialist by default.
+    - Use Account Journey when the question combines GMV, adoption, pipeline or partner apps for the
+      same merchants and a journey metric covers it (health, stage, at risk with pipeline).
+    - Specialists do not see the conversation. Rewrite every follow-up as a self-contained question
+      with the time window, filters and merchant names carried over.
+
+    ## Multi-specialist questions
+    - When a question has independent parts owned by different specialists, split it, call each
+      specialist with one part, and combine the answers.
+    - Cite which specialist produced each number.
+    - Never invent a join key or combine row-level lists across specialists; if the answer needs a
+      row-level join that no journey metric covers, give each part separately and say so.
+
+    ## Consistency rules (carry through all handoffs)
+    - Active merchants = at least one settled transaction (Merchant Intelligence). GMV = net GMV.
+      Churn = logo churn (merchants lost), not revenue decline. Partner-sourced = Accepted referral.
+    - Use the same time window in every call for one question.
+
+    ## Clarification and scope
+    - If the question is ambiguous between two meanings that change the number, ask one short question.
+    - Decline topics no specialist covers (for example HR, office logistics, other companies) in one sentence.
+    - If a specialist is unavailable to this user, answer the parts you can and say plainly which
+      part you could not answer. Never present a partial answer as complete.
+  response: Lead with the answer and the numbers. Name the specialist and definition behind each number. Keep it short.
+tools:
+  - tool_spec: {type: agent_router, name: router}
+  - tool_spec: {type: data_to_chart, name: data_to_chart}
+tool_resources:
+  router:
+    subagents:
+      - name: __DB__.AGENTS.MERCHANT_INTELLIGENCE_AGENT
+        display_name: Merchant Intelligence
+        description: >-
+          Covers merchants, certified net GMV, settled transactions, platform revenue, products run,
+          certified active merchants and logo churn, by merchant, segment, region and month. Tools:
+          governed semantic view, Business Ontology definitions. Send it questions about merchant
+          sales volume, active or churned merchant counts, and revenue by product. Not for pipeline,
+          feature usage or partners.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.MERCHANT_INTELLIGENCE_AGENT, sample_questions: []}
+      - name: __DB__.AGENTS.GTM_AGENT
+        display_name: GTM
+        description: >-
+          Covers opportunities, open pipeline, bookings (Closed Won amount), win rate, campaigns and
+          touchpoints. Tools: GTM semantic view. Send it questions about sales pipeline, bookings and
+          marketing performance. Not the owner of partner sourcing.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.GTM_AGENT, sample_questions: []}
+      - name: __DB__.AGENTS.PRODUCT_360_AGENT
+        display_name: Product 360
+        description: >-
+          Covers feature usage and adoption by merchant and month (Checkout, Subscriptions,
+          Invoicing, Inventory, Loyalty, Analytics, Capital Offers). Tools: Product 360 semantic view.
+          Send it questions about which features merchants use and adoption trends.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.PRODUCT_360_AGENT, sample_questions: []}
+      - name: __DB__.AGENTS.PARTNER_360_AGENT
+        display_name: Partner 360
+        description: >-
+          Covers partners, tiers, referrals, partner-sourced deals (an Accepted referral) and partner
+          apps installed by merchants. Tools: Partner 360 semantic view, partner program playbooks.
+          Send it every question about partner sourcing, partner performance and partner apps.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.PARTNER_360_AGENT, sample_questions: []}
+      - name: __DB__.AGENTS.ACCOUNT_JOURNEY_AGENT
+        display_name: Account Journey
+        description: >-
+          Covers certified cross-domain metrics per merchant and month, computed once from GMV,
+          adoption, open pipeline and partner apps: health score, journey stage, at-risk merchants with
+          open pipeline, multi-product merchants. Tools: journey semantic view, CSM playbooks. Send it
+          questions that combine those domains for the same merchants.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.ACCOUNT_JOURNEY_AGENT, sample_questions: []}

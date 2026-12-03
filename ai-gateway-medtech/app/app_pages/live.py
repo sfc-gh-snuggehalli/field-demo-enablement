@@ -14,6 +14,18 @@ st.caption(
 
 conn = st.session_state["conn"]
 
+mode = st.segmented_control(
+    "Mode", ["MCP tools through the gateway (Glean)", "Single model call"],
+    default="MCP tools through the gateway (Glean)", key="live_mode",
+    help="MCP tools: a LangChain agent calls Glean through AI Gateway Tools, with every tool "
+         "call shown as it happens. Single model call: one chat completion, no tools.",
+)
+if mode != "Single model call":
+    from agent_mode import render
+
+    render(conn)
+    st.stop()
+
 MODELS = ["openai-gpt-5.4", "openai-gpt-5.4-mini", "openai-gpt-5-mini", "openai-gpt-5-nano",
           "claude-haiku-4-5", "claude-sonnet-4-5", "kimi-k3", "deepseek-v4-flash", "not-a-real-model"]
 

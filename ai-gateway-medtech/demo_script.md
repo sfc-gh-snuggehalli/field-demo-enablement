@@ -9,6 +9,7 @@ About 30 minutes. Before you present, run `./demo.sh setup` and `./demo.sh traff
 - Check the PAT hasn't expired: `demo.sh` warns in its last day and stops once it has. Reissue with `./demo.sh pat`. Send one prompt on the **Live prompt** page and confirm the waterfall appears.
 - Run `./demo.sh traffic` so the Observe pages show the commercial team (reps, a territory manager, sales ops, market access, the AI platform team) instead of just you.
 - At least 30 minutes before, make the territory-planning batch agent run away: `./demo.sh burst`. It spends about 6 credits over about 20 minutes as `GATEWAY_MEDTECH_TERRITORY_PLANNER` until the gateway returns HTTP 403. Confirm **Cost governance** shows 1 user blocked. The block lasts until 00:00 UTC, so run it on the day of the demo.
+- Once per laptop: `./demo.sh tools-login`. It signs the LangChain agent in to AI Gateway Tools (browser, your Snowflake user) and lists Glean's tools; the token is cached in `~/.snowflake/gateway_medtech_tools/` and refreshed automatically. Glean must already be authorized for your user in Tools (the same step as CoCo Desktop below).
 - CoCo Desktop: **Agent Settings > MCP > Snowflake Managed** lists Glean and the Snowflake server, both connected (authorized with your own accounts). Run one of the vetted Glean queries below once to warm the connection.
 - Browser tab 1: Snowsight -> **AI & ML -> Cortex AI Gateway** (Traces), tab 2: **AI & ML -> AI Gateway -> MCP & Tools -> Activity**
 - Browser tab 3: Trace Analyzer at http://localhost:8501, lookback 1 day
@@ -31,16 +32,25 @@ Part 2 deck, slides 1-4 (overview, agent recap, why a control plane, architectur
 - Note the guardrails in the answer: on-label evidence only, no superiority claim versus the competitor.
 - If the notebook has not run yet, the agent says the scores are `LEGACY_SEED` and tied: that's the bridge to the share-loss model slide in the Part 1 deck ("the field's rule of thumb flags 186 of 300 accounts; the registered model ranks them").
 
-## 3. Enterprise knowledge through Gateway Tools (5 min)
+## 3. MCP tool calls through the gateway (6 min)
 
-In **CoCo Desktop**, one prompt that uses both governed servers:
+The message: configure an MCP server once in AI Gateway Tools, and every call to it is governed and logged by the gateway, whichever client makes it.
 
-> "Using the Snowflake medtech sales agent, list the five accounts with the most consigned units near expiry. Then search Glean for our consignment and inventory rotation guidance and summarize it in three bullets."
+1. Trace Analyzer, **Observe > MCP tool calls**: switch on **Watch**.
+2. In **CoCo Desktop**, a vetted Glean question:
 
-Vetted Glean-only alternatives (safe on the demo tenant): "Search Glean for the AI Gateway Tools documentation and summarize what an admin controls", "Search Glean for MCP server setup guidance".
+   > "Search Glean for the AI Gateway Tools documentation and summarize what an admin controls"
 
-- "Same governed gateway, now for tools: the admin enabled Glean and the Snowflake server, restricted Glean to read-only tools, and each rep authorizes with their own identity. Glean results stay permission-aware."
-- Tab 2, **Tools -> Activity -> Connections**: the tool calls from that prompt, grouped by prompt, with success or policy-violation status.
+   - "The admin enabled Glean in Tools, restricted it to read-only tools, and each user authorizes with their own identity. Glean results stay permission-aware."
+   - About a minute later the call appears on MCP tool calls: client `cortex code/...`, your user, tool, latency, status. Input/output: **Not captured**. "The gateway logs every call. CoCo doesn't send its own telemetry yet, and the gateway starts capturing tool input and output itself in the next release."
+3. Trace Analyzer, **Act > Live prompt**, mode **MCP tools through the gateway (Glean)**: run the same vetted prompt. This is a LangChain agent calling the same Tools endpoint, with OAuth as the same Snowflake user.
+   - The Glean calls stream in as they happen (`enterprise_search`, then `read_document`), with their input and output.
+   - The counters fill in as the trace lands: model calls, then **Glean calls logged by the gateway 2 / 2** and **Calls with input/output 2 / 2**.
+4. Back on **MCP tool calls**: the new rows show client `medtech-field-agent`, flagged **New**, with Input/output **From the client**. Select one to show the search query and the documents Glean returned. "Same server, same policy, same log, different client. Any client that sends OpenTelemetry adds the input and output today."
+5. Snowsight, **AI & ML > Cortex AI Gateway > Traces**, search the trace_id: per Glean call, **MCP: Glean** (the gateway's record) and **MCP** (the client's input and output). Tab 2, **MCP & Tools > Activity**: the same calls from the Tools side.
+
+Before/after variant: run `./demo.sh glean --no-client-spans` (or switch off **Log tool input/output from this client**). The LangChain call then looks exactly like CoCo's: logged, input/output not captured.
+
 - "Teams, Outlook and SharePoint servers are in the catalog as Private Preview: the same pattern extends to where your reps already work."
 
 ## 4. Find it in Snowsight and the Trace Analyzer (3 min)

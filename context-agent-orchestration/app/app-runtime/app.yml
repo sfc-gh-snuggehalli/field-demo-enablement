@@ -1,0 +1,73 @@
+# Snowflake App Runtime manifest (app.yml version 2) for Meridian Assist
+# build. Deploy only after confirming the target connection:
+#   npm run deploy:sar   (from app/: sync, then `snow app deploy --verbose`)
+# Prerequisite: ../../lab/setup.sql (CONTEXT_ORCH_DEMO, OPS schema, agents, EVALS.SCORECARD).
+# In App Runtime the signed-in user is the persona (caller's rights): grant CONTEXT_ORCH_EXEC,
+# _CSM or _PARTNER_MGR to real users instead of using the local persona PATs.
+version: 2
+name: MERIDIAN_ASSIST
+database: CONTEXT_ORCH_DEMO
+schema: OPS
+query_warehouse: CONTEXT_ORCH_WH
+label: Meridian Assist
+description: Meridian merchant assistant on the profile (agent_router) with the Meridian Console.
+icon: public/icon.svg
+min_instances: 1
+max_instances: 1
+ignore:
+  - node_modules
+  - .next
+  - .git
+  - "*.log"
+  - "*.tsbuildinfo"
+  - output
+install:
+  commands:
+    - ["npm", "install", "--include=dev"]
+build:
+  commands:
+    # `next build` directly: the npm `prebuild` hook runs ../scripts/sync-app-runtime.mjs,
+    # which is outside the uploaded bundle (sync already ran locally via deploy:sar).
+    - ["npx", "next", "build"]
+    - ["cp", "-r", ".next/static", ".next/standalone/.next/static"]
+    - ["cp", "-r", "public", ".next/standalone/public"]
+    - ["rm", "-rf", "node_modules"]
+run:
+  command: ["node", ".next/standalone/server.js"]
+# Compare on App Runtime (../../lab/app_compare_access.sql). The Snowflake-managed MCP endpoint
+# rejects the App Runtime session token, so Compare runs its three paths with the EXEC persona PAT,
+# mounted at /secrets/MCP_PAT/{username,password}. A PAT is refused on the internal host, so those
+# calls go to the account's public host through the EAI; CONTEXT_ORCH_EXEC_USER's network policy
+# allows Snowflake's egress ranges. `bash demo.sh pat` rotates the PAT and updates the secret.
+secrets:
+  - name: MCP_PAT
+    secret: MERIDIAN_MCP_PAT
+external_access_integrations:
+  - MERIDIAN_SNOWFLAKE_API_EAI
+environment_variables:
+  - name: SNOWFLAKE_PUBLIC_HOST
+    value: sfsenorthamerica-snuggehalli-aws1.snowflakecomputing.com
+  - name: RUN_STORE_DIR
+    value: /tmp/meridian/runs
+  - name: FILES_DIR
+    value: /tmp/meridian/files
+  - name: SNOWFLAKE_WAREHOUSE
+    value: CONTEXT_ORCH_WH
+  - name: POWER_MODE_ENABLED
+    value: "false"
+  - name: SQL_READONLY_ROLE
+    value: CONTEXT_ORCH_APP_ROLE
+  - name: CALLERS_RIGHTS
+    value: "true"
+  - name: HISTORY_STORE
+    value: snowflake
+  - name: HISTORY_ROLE
+    value: CONTEXT_ORCH_HISTORY_ROLE
+  - name: NEXT_PUBLIC_BRAND
+    value: meridian
+  - name: AGENT_DATABASE
+    value: CONTEXT_ORCH_DEMO
+  - name: AGENT_SCHEMA
+    value: AGENTS
+  - name: AGENT_NAME
+    value: MERIDIAN_PROFILE

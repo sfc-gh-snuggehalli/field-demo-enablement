@@ -3,7 +3,7 @@ import json
 import pandas as pd
 import streamlit as st
 
-from trace_queries import load_trace, span_waterfall
+from trace_queries import load_trace, span_kind, span_waterfall
 
 st.header("Trace explorer")
 
@@ -71,14 +71,34 @@ def _parse(v):
 
 
 st.subheader("Span payloads")
-if spans["INPUT_MESSAGES"].isna().all():
+if spans["INPUT_MESSAGES"].isna().all() and spans["TOOL_ARGUMENTS"].isna().all():
     st.info(
         "No prompt/response content on these spans. Payload capture records content "
         "only when `logging.capture_payload.request_response: true` is in the gateway spec."
     )
 for _, row in spans.iterrows():
-    label = f"{row['SPAN_NAME']}  -  {row['DURATION_MS']:,.0f} ms  -  {row['STATUS_CODE']}"
+    kind = span_kind(row["SCOPE_NAME"], row["OPERATION"])
+    label = f"{row['SPAN_NAME']}  [{kind}]  -  {row['DURATION_MS']:,.0f} ms  -  {row['STATUS_CODE']}"
     with st.expander(label):
+        if "tool call" in kind:
+            st.caption(f"MCP server: {row['MCP_SERVER'] or '-'}  |  tool: {row['TOOL_NAME'] or '-'}")
+            if pd.isna(row["TOOL_ARGUMENTS"]) and pd.isna(row["TOOL_RESULT"]):
+                twin = spans[(spans["TOOL_NAME"] == row["TOOL_NAME"]) & spans["TOOL_ARGUMENTS"].notna()]
+                st.info("Recorded by the gateway as the call passed through Tools: metadata only."
+                        + (f" The arguments and result are on the client span `{twin['SPAN_NAME'].iloc[0]}`."
+                           if not twin.empty else ""))
+                continue
+            c1, c2 = st.columns(2)
+            c1.markdown("**Arguments**")
+            c1.json(_parse(row["TOOL_ARGUMENTS"]) or {}, expanded=True)
+            c2.markdown("**Result**")
+            res = _parse(row["TOOL_RESULT"])
+            if isinstance(res, (dict, list)):
+                c2.json(res, expanded=False)
+            else:
+                c2.text_area("Result", str(res), height=260, label_visibility="collapsed",
+                             key=f"res_{row['SPAN_ID']}")
+            continue
         c1, c2 = st.columns(2)
         c1.markdown("**Input**")
         sys_i = _parse(row["SYSTEM_INSTRUCTIONS"])

@@ -1,0 +1,16 @@
+# Cortex Sense context for Meridian (scope for the context builder). Names the business domain and
+# the sources Sense should learn from; the builder reads query history over these tables.
+business_domain: "Meridian merchant analytics: merchants, GMV, pipeline, product adoption, partners"
+managing_domain_id: ""
+context:
+  database: CONTEXT_ORCH_DEMO
+  schema: SENSE
+  name: MERIDIAN
+sources:
+  - CONTEXT_ORCH_DEMO.CORE.DIM_ACCOUNT
+  - CONTEXT_ORCH_DEMO.CORE.FCT_MERCHANT_MONTHLY
+  - CONTEXT_ORCH_DEMO.CORE.FCT_OPPORTUNITY
+  - CONTEXT_ORCH_DEMO.CORE.FCT_PARTNER_REFERRAL
+  - CONTEXT_ORCH_DEMO.CORE.DIM_PARTNER
+  - CONTEXT_ORCH_DEMO.RAW.LEGACY_PARTNER_DEALS
+  - CONTEXT_ORCH_DEMO.SEMANTIC.SV_MERCHANT_INTELLIGENCE

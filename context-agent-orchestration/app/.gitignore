@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.pat
+*.p8
+.data/
+app-runtime/node_modules/
+app-runtime/.next/
+app-runtime/meridian/
+app-runtime/public/brand/
+app-runtime/public/icon.svg

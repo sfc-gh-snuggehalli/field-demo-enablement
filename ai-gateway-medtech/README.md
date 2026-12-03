@@ -13,7 +13,7 @@ SEs, solution architects, platform engineers, and teams evaluating centralized A
 ## Topics Covered
 
 - **Gateway fundamentals**: auto-provisioned `SNOWFLAKE` gateway, Chat Completions and Messages APIs, model allowlist, logging and payload capture
-- **LangChain + MCP**: `ChatOpenAI` pointed at the gateway; Snowflake MCP server exposing one governed tool, a Cortex Agent that runs two Cortex Analyst tools and a Cortex Search tool (no raw SQL tool)
+- **LangChain + MCP**: `ChatOpenAI` pointed at the gateway (`ChatAnthropic` on `/v1/messages` for Claude models in the live agent); Snowflake MCP server exposing one governed tool, a Cortex Agent that runs two Cortex Analyst tools and a Cortex Search tool (no raw SQL tool)
 - **Gateway Tools**: Glean as a custom MCP server (read-only tools) and the catalog Snowflake server, discovered automatically in CoCo Desktop; per-user OAuth; tool-call activity in `AGENT_TRACE_TABLE`
 - **Governed ML**: train an XGBoost account share-loss model, log it to the Model Registry, batch-score in the warehouse with `mv.run()`, attach a Model Monitor; the agent answers from the new scores with no client change
 - **Observability**: `AGENT_TRACE_TABLE('SNOWFLAKE')` spans, W3C `traceparent` grouping, conversation ids, Snowsight AI Gateway page
@@ -59,6 +59,8 @@ SEs, solution architects, platform engineers, and teams evaluating centralized A
 ./demo.sh notebook     # the lab notebook, with the .venv kernel and .env loaded
 ./demo.sh app          # Trace Analyzer at http://localhost:8501
 ./demo.sh burst        # before a demo: the batch agent runs away until its quota blocks it
+./demo.sh tools-login  # once: sign the LangChain agent in to AI Gateway Tools (Glean)
+./demo.sh glean        # ask Glean through AI Gateway Tools (vetted prompt)
 ./demo.sh pat          # reissue the demo PATs when they expire
 ./demo.sh teardown     # drop everything
 ```
@@ -154,16 +156,22 @@ Tools (AI & ML > AI Gateway > MCP & Tools) is in Public Preview for AWS commerci
 4. **Grant discovery.** Run the rest of `lab/tools_setup.sql`: it grants `SNOWFLAKE$OPS.MCP$USER` to SYSADMIN. The MCP session uses your `DEFAULT_ROLE` and needs a `DEFAULT_WAREHOUSE`.
 5. **Connect in CoCo Desktop.** **Agent Settings > MCP > Snowflake Managed** now lists both servers. Authorize each with your own Glean and Snowflake identity.
 6. **Check.** Ask one combined question (see `demo_script.md` section 3). The Tools **Activity** page shows the tool calls; `lab/tools_setup.sql` ends with a query over `AGENT_TRACE_TABLE`.
+7. **LangChain agent.** Run `./demo.sh tools-login` once (browser sign-in as your Snowflake user), then `./demo.sh glean`: the agent reaches Glean through the same Tools endpoint, with OAuth, as CoCo Desktop.
 
 If your Glean server URL doesn't end in `/mcp`, Tools can't register it as a custom server. For the demo you can connect Glean directly in CoCo Desktop as a regular remote MCP server instead; it is then not governed by Tools, so say so. Microsoft Teams, Outlook and SharePoint servers are in the Tools catalog as Private Preview: they need account enablement and an Entra tenant id.
+
+**The LangChain agent calls Glean through Tools too.** The Tools MCP endpoint (`https://<host>/api/v2/aigateways/snowflake/v1/mcp/gateway/v2/profile/default/<server>/mcp`) doesn't accept a PAT: it is an OAuth-protected MCP resource whose authorization server is the gateway itself (`.../v1/mcp/oauth`: dynamic client registration, authorization code with PKCE, refresh tokens). That's the flow CoCo Desktop runs. `lab/tools_oauth.py` runs it for the LangChain agent with the MCP SDK's `OAuthClientProvider`: `./demo.sh tools-login` opens a browser once to sign in as your Snowflake user, then the token is cached in `~/.snowflake/gateway_medtech_tools/` (0600) and refreshed silently. The gateway supplies the Glean credential you authorized in Tools. `live_agent.py` exposes only Glean's `enterprise_search` and `read_document` to the model, sends its `traceparent` and a `medtech-field-agent` User-Agent on the MCP requests, and `./demo.sh glean --no-client-spans` turns off its input/output spans for a before/after.
+
+**Tool arguments and results.** The gateway's own Tools spans (scope `cortex.tools`) record the client, user, server, tool, latency and status of each call, but not the tool's arguments or result yet, and CoCo can't export its own client telemetry today. Any client that uses OpenTelemetry can fill the gap: the gateway accepts OTLP traces at `https://<host>/api/v2/aigateways/SNOWFLAKE/telemetry/v1/traces` with a bearer PAT (`enable_client_telemetry: true`, set in `setup.sql`) and stores them in `AGENT_TRACE_TABLE` under the client's `trace_id`. `lab/live_agent.py` does this through `lab/client_otel.py`: a root `invoke_agent` span (its context is the `traceparent` sent to the gateway) and one `execute_tool <tool>` span per MCP call with `gen_ai.tool.call.arguments` and `gen_ai.tool.call.result` (each truncated at 32 KB). Client spans take about a minute to land. The app's **MCP tool calls** page pairs each gateway Tools span with the client span for the same call (same trace, tool and order), so a Glean call from the LangChain agent shows as one row recorded by both.
 
 ### Trace Analyzer app
 
 | Group | Page | What it shows |
 |-------|------|---------------|
-| Act (local only) | Live prompt | Sends one prompt through the gateway and polls until its trace lands, then shows the span waterfall |
+| Act (local only) | Live prompt | **MCP tools through the gateway (Glean)**: a LangChain agent calls Glean through AI Gateway Tools, streams each tool call with its input and output, then polls until the gateway's model calls and its record of each Glean call land. **Single model call**: one chat completion and its span waterfall |
 | Observe | Overview, Model performance, User deep dive | KPIs, latency, errors, tokens and credits by model and user |
 | Observe | Trace explorer | One trace: span timeline plus captured system prompt, input and output messages. **Optimizer traces only** filters to the app's own diagnose, propose and judge calls |
+| Observe | MCP tool calls | Every call to an MCP server configured in AI Gateway Tools, logged by the gateway whatever the client (CoCo, LangChain): client, user, tool, latency, status, plus input and output when the client sends its own spans. **Watch** refreshes every 10 s and flags new calls |
 | Optimize | Advisor | Rules over telemetry (latency, error spikes, token bloat, model mix, cost), plus **Diagnose with AI**: `claude-sonnet-4-5` reads the telemetry profile and sampled payloads and returns findings with a root cause, evidence spans and one config change. Each finding has a "Test this fix" button |
 | Optimize | Experiments | Replays EVAL_PROMPTS through the gateway with baseline vs candidate config; a rubric judge (correctness 0.5, completeness 0.2, conciseness 0.1, compliance 0.2) scores each answer through the gateway, with an optional second judge from another provider. The **Prompt optimizer** proposes system prompts from the weakest answers, picks the best on a dev split and confirms it on held-out prompts |
 | Optimize | Before / after | Quality with a paired-bootstrap 95% CI and the rubric breakdown, p50/p95, tokens, credits per 1k requests (rates fitted from billed usage), error rate, projected monthly saving, judge rationales, **Route by intent** (cheapest model within 0.05 of the best quality per intent), **Cost of optimization** (optimizer calls by role, experiment credits, payback days), and the client config, gateway allowlist and quota SQL to promote |

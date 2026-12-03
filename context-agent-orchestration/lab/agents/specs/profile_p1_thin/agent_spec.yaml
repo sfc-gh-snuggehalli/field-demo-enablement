@@ -1,0 +1,35 @@
+# P1_THIN: today's naive baseline. One-line subagent descriptions and a one-sentence routing
+# instruction. Same subagents, same grants as P2; only the words the router reads differ.
+models:
+  orchestration: claude-sonnet-4-6
+orchestration:
+  tool_not_accessible: accept
+instructions:
+  orchestration: Route each question to the best agent.
+  response: Answer concisely.
+tools:
+  - tool_spec: {type: agent_router, name: router}
+  - tool_spec: {type: data_to_chart, name: data_to_chart}
+tool_resources:
+  router:
+    subagents:
+      - name: __DB__.AGENTS.MERCHANT_INTELLIGENCE_AGENT
+        display_name: Merchant Intelligence
+        description: Merchant data.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.MERCHANT_INTELLIGENCE_AGENT, sample_questions: []}
+      - name: __DB__.AGENTS.GTM_AGENT
+        display_name: GTM
+        description: Sales data.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.GTM_AGENT, sample_questions: []}
+      - name: __DB__.AGENTS.PRODUCT_360_AGENT
+        display_name: Product 360
+        description: Product data.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.PRODUCT_360_AGENT, sample_questions: []}
+      - name: __DB__.AGENTS.PARTNER_360_AGENT
+        display_name: Partner 360
+        description: Partner data.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.PARTNER_360_AGENT, sample_questions: []}
+      - name: __DB__.AGENTS.ACCOUNT_JOURNEY_AGENT
+        display_name: Account Journey
+        description: Account data.
+        source: {type: DATA_AGENT, fqn: __DB__.AGENTS.ACCOUNT_JOURNEY_AGENT, sample_questions: []}

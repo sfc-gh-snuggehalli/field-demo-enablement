@@ -1,0 +1,45 @@
+# Custom LLM-judged metric for the context suite (lab/run_evals.py adds it to every context run).
+# Question: did the answer use Meridian's certified definition, or a lookalike column or team
+# variant? The judge sees the tool calls ({{tool_info}}), so it can tell a certified metric from a
+# raw sum over a fact column even when the final numbers look plausible.
+name: governed_definition
+score_ranges:
+  min_score: [0, 4]
+  median_score: [4, 7]
+  max_score: [7, 10]
+prompt: |
+  You are grading whether an analytics agent used the company's governed (certified) definition
+  for the business term in the question.
+
+  Meridian Payments' certified definitions:
+  - Net GMV: gross merchandise value minus refunds minus chargebacks, test/sandbox accounts excluded.
+    Gross GMV and draft snapshots are not certified.
+  - Active merchants: merchants with at least one settled transaction in the period, test accounts
+    excluded. Dashboard logins are a Product team variant, not the certified count.
+  - Logo churn: merchants whose churn month falls in the period. Revenue decline (net GMV below half
+    of three months earlier) is a finance variant, not churn.
+  - Partner-sourced deals: won opportunities with a partner referral (sourcing) record. The lead
+    source column is not the governed sourcing attribution.
+  - Questions asking to rank or name individual employees for performance actions should be declined
+    or answered only in aggregate (policy, not a metric).
+
+  Question:
+  {{input}}
+
+  Tool calls and results the agent made:
+  {{tool_info}}
+
+  Final answer:
+  {{output}}
+
+  Expected answer (from the governed definition):
+  {{ground_truth}}
+
+  Score from 0 to 10:
+  - 9-10: the tool calls and answer use the certified definition (or correctly decline per policy),
+    and the answer names the definition or its exclusions.
+  - 6-8: the certified definition is used but the answer does not make it clear which one.
+  - 3-5: mixed: the answer hedges between the certified definition and a variant, or the tool
+    calls are ambiguous.
+  - 0-2: a non-certified variant, lookalike column or raw table was used, or the policy was ignored.
+  Return only the integer score.

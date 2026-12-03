@@ -1,0 +1,46 @@
+{
+  "name": "meridian-assist",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c auto \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:web": "vite",
+    "dev:server": "tsx watch server/express.ts",
+    "build": "vite build && node scripts/chunk-report.mjs",
+    "start": "NODE_ENV=production tsx server/express.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && npm --prefix app-runtime run typecheck",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "spike": "tsx scripts/spike-named.ts",
+    "sync": "node scripts/sync-app-runtime.mjs",
+    "build:sar": "npm run sync && npm --prefix app-runtime install && npm --prefix app-runtime run build",
+    "deploy:sar": "npm run sync && cd app-runtime && snow app deploy --verbose"
+  },
+  "dependencies": {
+    "@snowflake/cortex-agent-sdk": "1.0.0",
+    "express": "^5.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.18.4",
+    "remark-gfm": "^4.0.1",
+    "vega": "^6.4.0",
+    "vega-embed": "^7.3.0",
+    "vega-lite": "^6.5.0",
+    "vega-interpreter": "^2.3.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "concurrently": "^10.0.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4"
+  }
+}

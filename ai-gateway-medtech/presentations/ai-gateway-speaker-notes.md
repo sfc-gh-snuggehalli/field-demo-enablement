@@ -144,7 +144,7 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 - Sending the same `traceparent` header on every call in the turn is what turns those calls into one trace.
 
 **Presenter Notes:**
-- `./demo.sh ask "..."` (or `lab/live_agent.py`) is the CLI version of this agent for a live demo. It prints the trace_id to search for.
+- `./demo.sh ask "..."` (medtech sales agent), `./demo.sh glean` (Glean through Tools) or the Live prompt page's MCP tools mode run this agent for a live demo. It prints the trace_id to search for.
 - Point out the guardrails in the answer: on-label evidence only, and no superiority claim against the competitor.
 
 **References:**
@@ -156,6 +156,7 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 
 **Talking Points:**
 - Each span is one row with standard OpenTelemetry attributes: model, tokens, status, duration and HTTP code.
+- Tools calls (CoCo to Glean) get gateway spans with client, user, server, tool and latency, but not arguments or results yet; CoCo can't export client telemetry today (on the roadmap). Any OpenTelemetry client can send its own spans to `<gateway>/telemetry/v1/traces`. The LangChain agent does, and it calls Glean through the same Tools endpoint as CoCo (MCP OAuth against the gateway, as a Snowflake user), so its Glean calls show the gateway's record and the arguments and results side by side under one trace_id (Trace Analyzer > MCP tool calls).
 - Three grouping levels: conversation via a header, trace via traceparent, and span.
 
 **Presenter Notes:**

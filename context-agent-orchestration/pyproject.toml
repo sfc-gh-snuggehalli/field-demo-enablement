@@ -1,0 +1,27 @@
+# Local environment for the lab: notebooks, lab scripts (deploy, evals, MCP host simulator,
+# persona checks) and the Snowflake CLI. `./demo.sh setup` runs `uv sync` against this file.
+# app/ is a separate Node project (npm), installed by `./demo.sh setup` as well.
+[project]
+name = "context-agent-orchestration-lab"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "snowflake-connector-python>=3.3.0",
+    "snowflake-snowpark-python>=1.20",
+    "snowflake-cli>=3.10",
+    "requests>=2.31",
+    "pyyaml>=6.0",
+    "cryptography>=42",
+    "pandas",
+    "anthropic>=0.40",
+    "mcp>=1.2",
+    "langchain-mcp-adapters>=0.1",
+    "langgraph>=0.3",
+    "langchain-anthropic>=1.0",
+    "jupyterlab>=4.2",
+    "ipykernel>=6.29",
+    "nbconvert>=7.16",
+]
+
+[tool.uv]
+package = false

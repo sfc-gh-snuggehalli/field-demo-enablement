@@ -43,6 +43,8 @@ def load_traces(lookback_days: int) -> pd.DataFrame:
             SCOPE:"name"::STRING                                AS SCOPE_NAME
         FROM TABLE(AGENT_TRACE_TABLE('SNOWFLAKE'))
         WHERE TIMESTAMP > DATEADD('day', -{lookback_days}, CURRENT_TIMESTAMP())
+          -- model calls only; MCP tool spans have their own page (MCP tool calls)
+          AND SCOPE:"name"::STRING = 'aigateway/tracing'
         ORDER BY START_TIMESTAMP DESC
         """,
         ttl="5m",
@@ -128,6 +130,7 @@ st.session_state["usage_df"] = usage_df
 # Credits per token by model, fitted from billed usage (used for experiment cost estimates)
 st.session_state["credit_rates"] = fit_credit_rates(usage_df)
 st.session_state["conn"] = conn
+st.session_state["lookback"] = lookback
 st.session_state["topic"] = topic
 
 # ---------------------------------------------------------------------------
@@ -139,6 +142,7 @@ pages = {
         st.Page("app_pages/model_performance.py", title="Model performance", icon=":material/speed:"),
         st.Page("app_pages/user_deep_dive.py", title="User deep dive", icon=":material/person_search:"),
         st.Page("app_pages/trace_explorer.py", title="Trace explorer", icon=":material/account_tree:"),
+        st.Page("app_pages/tool_calls.py", title="MCP tool calls", icon=":material/build:"),
     ],
     "Optimize": [
         st.Page("app_pages/advisor.py", title="Advisor", icon=":material/lightbulb:"),

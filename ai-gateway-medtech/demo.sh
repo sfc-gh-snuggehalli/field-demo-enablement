@@ -9,7 +9,13 @@
 #                        its FIELD quota blocks it (HTTP 403)
 #   ./demo.sh notebook   open the lab notebook in JupyterLab
 #   ./demo.sh app        run the Trace Analyzer locally (http://localhost:8501)
-#   ./demo.sh ask "..."  send one prompt through the agent and print its trace_id
+#   ./demo.sh tools-login  sign in once (browser, OAuth) so the agent can call
+#                        Glean through AI Gateway Tools, as CoCo Desktop does
+#   ./demo.sh ask "..."  ask the medtech sales agent (MEDTECH_MCP) one question
+#                        through the gateway and print its trace_id
+#   ./demo.sh glean ["..."]  ask Glean through AI Gateway Tools (OAuth); no question
+#                        = the first vetted Glean prompt; --no-client-spans leaves
+#                        only the gateway's record (input/output not captured)
 #   ./demo.sh deploy     deploy the Trace Analyzer to Streamlit in Snowflake
 #   ./demo.sh pat        reissue the demo PATs (they last 7 days) without rerunning setup
 #   ./demo.sh teardown [-c <conn>] [--yes]
@@ -56,7 +62,7 @@ cd "$HERE"
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33mWARNING:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,24p' "$HERE/demo.sh"; }
+usage() { sed -n '2,30p' "$HERE/demo.sh"; }
 
 # Prompt a person at a terminal; otherwise stop and name the flag that answers it.
 # Agent shells (Cortex Code sets COCO_AGENT) and CI can have a TTY nobody types in.
@@ -268,7 +274,7 @@ cmd_setup() {
   if [[ $skip_smoke -eq 0 ]]; then
     step "Smoke test: one live prompt through the gateway"
     load_env; need_pat
-    run python lab/live_agent.py || die "Smoke test failed. Check the PAT and network policy, then: ./demo.sh ask"
+    run python lab/live_agent.py --route medtech || die "Smoke test failed. Check the PAT and network policy, then: ./demo.sh ask"
   fi
 
   step "Done"
@@ -328,6 +334,8 @@ cmd_teardown() {
     >/dev/null 2>&1 || true
   step "Running lab/cleanup.sql"; sql_file lab/cleanup.sql
   rm -f "$ENV_FILE"
+  # Tools OAuth client registration and tokens from ./demo.sh tools-login
+  rm -rf "${TOOLS_OAUTH_DIR:-$HOME/.snowflake/gateway_medtech_tools}"
   echo "Teardown complete. PAT files under ~/.snowflake were left in place."
 }
 
@@ -343,6 +351,8 @@ case "$sub" in
             check_pat "${BURST_PAT_EXPIRES_AT:-}" "The $BURST_USER PAT ($BURST_PAT_FILE)"
             run python lab/generate_traffic.py --burst --burst-pat-file "$BURST_PAT_FILE" "$@" ;;
   ask)      need_uv; load_env; need_pat; run python lab/live_agent.py "$@" ;;
+  glean)    need_uv; load_env; need_pat; run python lab/live_agent.py --route glean "$@" ;;
+  tools-login) need_uv; load_env; (cd lab && run python tools_oauth.py login "${1:-glean}") ;;
   notebook) need_uv; load_env; need_pat; run jupyter lab "$NOTEBOOK" "$@" ;;
   app)      need_uv; load_env; need_pat; cd app; run streamlit run streamlit_app.py "$@" ;;
   pat)      need_uv; cmd_pat "$@" ;;

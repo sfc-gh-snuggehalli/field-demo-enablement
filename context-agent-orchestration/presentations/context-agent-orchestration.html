@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Context Engineering and Agent Orchestration</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    :root {
+      --bg: #0F1B2D;
+      --sidebar-bg: #1B2A4A;
+      --primary: #29B5E8;
+      --accent: #7C3AED;
+      --text: #E2E8F0;
+      --text-muted: #94A3B8;
+      --card-bg: #162236;
+      --border: #2D4A6F;
+      --green: #10B981;
+      --orange: #F59E0B;
+      --red: #EF4444;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      z-index: 1000;
+      transition: width 0.1s;
+    }
+
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 260px;
+      height: 100vh;
+      background: var(--sidebar-bg);
+      padding: 2rem 1.5rem;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+      z-index: 100;
+    }
+
+    .sidebar h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 1.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .sidebar a {
+      display: block;
+      color: var(--text-muted);
+      text-decoration: none;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 0.25rem;
+      transition: all 0.2s;
+    }
+
+    .sidebar a:hover,
+    .sidebar a.active {
+      color: var(--text);
+      background: rgba(41, 181, 232, 0.1);
+    }
+
+    .sidebar a.active {
+      border-left: 3px solid var(--primary);
+      padding-left: calc(0.75rem - 3px);
+    }
+
+    .main {
+      margin-left: 260px;
+      padding: 0;
+    }
+
+    .slide {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 4rem 3rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .slide h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .slide h2 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+    }
+
+    .slide h3 {
+      font-size: 1.25rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .slide p {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      max-width: 700px;
+      text-align: center;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .stat-card .label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .card h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+
+    .card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      text-align: left;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 2rem 0;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: var(--card-bg);
+      color: var(--primary);
+      font-weight: 600;
+      padding: 0.75rem 1rem;
+      text-align: left;
+      border-bottom: 2px solid var(--border);
+    }
+
+    td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    tr:hover td {
+      background: rgba(41, 181, 232, 0.05);
+    }
+
+    .highlight-box {
+      background: rgba(41, 181, 232, 0.1);
+      border: 1px solid var(--primary);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .context-box {
+      background: rgba(124, 58, 237, 0.1);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .warning-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid var(--orange);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: var(--green); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-orange { background: rgba(245, 158, 11, 0.15); color: var(--orange); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: var(--red); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-blue { background: rgba(41, 181, 232, 0.15); color: var(--primary); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-purple { background: rgba(124, 58, 237, 0.15); color: var(--accent); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+
+    .slide ul {
+      list-style: none;
+      width: 100%;
+      max-width: 700px;
+    }
+
+    .slide ul li {
+      padding: 0.75rem 0;
+      padding-left: 1.5rem;
+      position: relative;
+      color: var(--text);
+      font-size: 1.05rem;
+    }
+
+    .slide ul li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    code {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.2rem 0.5rem;
+      font-size: 0.85rem;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      color: var(--primary);
+    }
+
+    pre {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      overflow-x: auto;
+      width: 100%;
+      margin: 1.5rem 0;
+      font-size: 0.85rem;
+      line-height: 1.7;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      color: var(--text);
+    }
+
+    pre .keyword { color: var(--accent); font-weight: 500; }
+    pre .string { color: var(--green); }
+    pre .comment { color: var(--text-muted); font-style: italic; }
+    pre .function { color: var(--primary); }
+
+    .flow-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin: 2rem 0;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .flow-step {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.5rem;
+      text-align: center;
+      min-width: 140px;
+    }
+
+    .flow-step.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 20px rgba(41, 181, 232, 0.2);
+    }
+
+    .flow-step .step-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .flow-step .step-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 0.25rem;
+    }
+
+    .flow-arrow {
+      color: var(--primary);
+      font-size: 1.5rem;
+      font-weight: 300;
+    }
+
+    /* Layered architecture diagram: vertical levels of nodes joined by arrows.
+       Use for system architecture (who talks to whom); use .flow-diagram for linear pipelines. */
+    .arch-diagram {
+      width: 100%;
+      max-width: 800px;
+      margin: 2rem auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .arch-diagram .level {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .arch-diagram .node {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1.25rem;
+      text-align: center;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    .arch-diagram .node-primary {
+      border-color: var(--primary);
+      box-shadow: 0 0 12px rgba(41, 181, 232, 0.2);
+    }
+
+    .arch-diagram .node-accent {
+      border-color: var(--accent);
+    }
+
+    .arch-diagram .arrow {
+      color: var(--text-muted);
+      font-size: 1.2rem;
+      margin: 0.5rem 0;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .anim-fade {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .anim-fade.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; }
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .slide { padding: 2rem 1.5rem; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .github-link {
+      position: fixed;
+      top: 1rem;
+      right: 1.5rem;
+      z-index: 1000;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      transition: all 0.2s;
+    }
+    .github-link:hover {
+      color: var(--text);
+      border-color: var(--primary);
+    }
+    .github-link svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+  </style>
+</head>
+<body>
+  <a href="https://github.com/sfc-gh-snuggehalli/field-demo-enablement/tree/main/context-agent-orchestration" class="github-link" target="_blank">
+    <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    GitHub
+  </a>
+  <div class="progress-bar"></div>
+
+  <nav class="sidebar">
+    <h2>Context &amp; Orchestration</h2>
+    <!-- NAV_LINKS_START -->
+    <a href="#hero">Overview</a>
+    <a href="#problem">The Problem</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#ladder">The Context Ladder</a>
+    <a href="#semantic-views">Semantic Views</a>
+    <a href="#ontology">Business Ontology</a>
+    <a href="#sense">Cortex Sense</a>
+    <a href="#traps">Six Questions</a>
+    <a href="#measured-context">Results by Layer</a>
+    <a href="#profile">The Profile</a>
+    <a href="#routing">Routing Instructions</a>
+    <a href="#access">One Profile, Many Personas</a>
+    <a href="#front-doors">Front Doors</a>
+    <a href="#decision">Decision Framework</a>
+    <a href="#evals">Evals & the Gate</a>
+    <a href="#demo">Live Demo</a>
+    <a href="#closing">Next Steps</a>
+    <!-- NAV_LINKS_END -->
+  </nav>
+
+  <main class="main">
+
+
+    <!-- SLIDES_START -->
+
+    <section class="slide" id="hero">
+      <h1>Context Engineering and Agent Orchestration</h1>
+      <p>Give agents the meaning behind the data, then give every user one front door that routes to the right agent, and prove both with evals.</p>
+      <div class="stat-grid anim-fade" style="margin-top: 2rem;">
+        <div class="stat-card"><div class="value">0.0 &rarr; 1.0</div><div class="label">Policy behavior, wide view vs one instruction</div></div>
+        <div class="stat-card"><div class="value">1.0</div><div class="label">Routing accuracy with explicit routing (thin: 0.75&ndash;0.81)</div></div>
+        <div class="stat-card"><div class="value">0</div><div class="label">Routes outside a persona's grants (9 of 9 checks)</div></div>
+        <div class="stat-card"><div class="value">14 / 14</div><div class="label">Regression gates passed</div></div>
+      </div>
+      <p style="font-size: 0.85rem; margin-top: 1rem;">Scenario: Meridian Payments, a merchant payments platform with five analytics teams. Results measured on the lab in this module.</p>
+    </section>
+
+    <section class="slide" id="problem">
+      <h2>Why agents give confident, wrong answers</h2>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>Everything, uncurated</h4><p>A semantic view over every table and column lets the model pick gross GMV or a draft snapshot table instead of the certified number.</p></div>
+        <div class="card"><h4>Contested meanings</h4><p>"Active merchants" means a settled transaction to one team and a dashboard login to another: 1,502 vs 1,675 in the same month.</p></div>
+        <div class="card"><h4>The long tail</h4><p>Partner-sourced deals live in a referrals table; the lead-source column that looks right is stale: 23 deals vs 7.</p></div>
+        <div class="card"><h4>Too many front doors</h4><p>Five team agents, each with its own chat, MCP tool and routing rules copied into every client. Users guess which one to ask.</p></div>
+      </div>
+      <div class="warning-box anim-fade"><strong>Both failures look the same to the user:</strong> a fluent answer with the wrong number. Only measurement tells them apart.</div>
+    </section>
+
+    <section class="slide" id="architecture">
+      <h2>One profile, five specialists, one context layer</h2>
+      <h3>Every surface calls the same profile; grants decide what each person reaches</h3>
+      <div class="arch-diagram anim-fade">
+        <div class="level">
+          <div class="node">CoWork</div>
+          <div class="node">Meridian Assist app<br><small>Agent SDK on App Runtime</small></div>
+          <div class="node">Claude / Cursor<br><small>profile MCP server</small></div>
+          <div class="node">CoCo Desktop via Tools<br><small>+ Glean (optional)</small></div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level"><div class="node node-primary"><strong>MERIDIAN_PROFILE</strong><br><small>agent_router &middot; versions P1_THIN, P2_EXPLICIT</small></div></div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-accent">Merchant Intelligence</div>
+          <div class="node node-accent">GTM</div>
+          <div class="node node-accent">Product 360</div>
+          <div class="node node-accent">Partner 360</div>
+          <div class="node node-accent">Account Journey</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node">Semantic views</div>
+          <div class="node">Business Ontology</div>
+          <div class="node">Cortex Sense</div>
+          <div class="node">Cortex Search</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level"><div class="node">Governed tables and dynamic tables &middot; row access policy</div></div>
+      </div>
+      <div class="context-box anim-fade"><strong>Pattern:</strong> context engineering makes each specialist right in its domain; the profile routes across domains; evals measure both, per version, before anything ships.</div>
+    </section>
+
+    <section class="slide" id="ladder">
+      <h2>The context ladder: one agent, one version per layer</h2>
+      <table class="anim-fade">
+        <thead><tr><th>Version</th><th>Adds</th><th>Fixes</th></tr></thead>
+        <tbody>
+          <tr><td><code>V0_WIDE_SV</code></td><td>Every table and column (42 tables, 350 columns)</td><td><span class="badge-red">baseline</span></td></tr>
+          <tr><td><code>V1_GOVERNED_SV</code></td><td>Curated star, certified net GMV, verified queries; both teams' &ldquo;active&rdquo; and &ldquo;churn&rdquo; metrics</td><td>Certified numbers, test-account exclusion</td></tr>
+          <tr><td><code>V2_ONTOLOGY</code></td><td>Business Ontology: which definition the company certifies</td><td>Contested meanings, across views and teams</td></tr>
+          <tr><td><code>V3_SENSE</code></td><td>Cortex Sense context learned from query history</td><td>The long tail no model covers</td></tr>
+          <tr><td><code>V4_INSTRUCTIONS</code></td><td>One policy instruction</td><td>Behavior (no named rankings for performance plans)</td></tr>
+        </tbody>
+      </table>
+      <div class="highlight-box anim-fade">Each layer is an <strong>agent version with an alias</strong>, so evals compare layers on the same questions and the default moves only when the numbers say so.</div>
+    </section>
+
+    <section class="slide" id="semantic-views">
+      <h2>Semantic views: curate, certify, verify</h2>
+      <div class="two-col anim-fade">
+        <div class="card"><h4><span class="badge-red">V0</span> Generated from the catalog</h4><p>Every column becomes a fact or dimension, including staging copies, drafts and legacy tables. The model sees three GMV columns and no way to know which one Finance signs off.</p></div>
+        <div class="card"><h4><span class="badge-green">V1</span> Owned by the team</h4><p>A star over the tables the team certifies. Metrics carry the filters (test accounts excluded), comments say what each metric means, and verified queries anchor the common questions.</p></div>
+      </div>
+<pre><span class="keyword">METRICS</span> (
+  merchant_monthly.net_gmv <span class="keyword">AS</span> <span class="function">SUM</span>(<span class="function">IFF</span>(is_test_account, 0, net_gmv_value))
+    <span class="keyword">WITH SYNONYMS</span> = (<span class="string">'net GMV'</span>, <span class="string">'GMV'</span>)
+    <span class="keyword">COMMENT</span> = <span class="string">'Certified net GMV: gross minus refunds minus chargebacks, test accounts excluded.'</span>
+)</pre>
+      <div class="context-box anim-fade"><strong>One view per owning team.</strong> The five Meridian views share the account and month tables; composable semantic views, where available, let them share by reference instead of by copy.</div>
+    </section>
+
+    <section class="slide" id="ontology">
+      <h2>Business Ontology: meaning that outlives any one view</h2>
+      <div class="flow-diagram anim-fade">
+        <div class="flow-step"><div class="step-label">Term</div><div class="step-title">Active Merchant</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">Bound to</div><div class="step-title">SV metric</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">Related</div><div class="step-title">"is not the same as"<br>Product Active</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step active"><div class="step-label">Agent</div><div class="step-title">Reads before querying</div></div>
+      </div>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>The view has both answers</h4><p>A shared semantic view carries every team's metric: Product's logged-in count and the transacting count both answer to &ldquo;active merchants&rdquo;, Finance's revenue decline answers to &ldquo;churn&rdquo;. V1 picks by wording: 1,675 or 491.</p></div>
+        <div class="card"><h4>The ontology has the company's</h4><p>Seven governed terms in &ldquo;Meridian Metrics&rdquo;, bound to the view's metrics. V2 reads them before it queries: 1,502 and 50, over REST, MCP and CoWork. The definitions live only here, not copied into views.</p></div>
+      </div>
+      <div class="context-box anim-fade">New terms can take hours to index for search, so the agent also reads a term directly by name. Same semantic view, same questions: only the ontology changed the answer.</div>
+    </section>
+
+    <section class="slide" id="sense">
+      <h2>Cortex Sense: the long tail nobody modeled</h2>
+      <div class="two-col anim-fade">
+        <div class="card"><h4>The question</h4><p>"How many partner-sourced deals did we win in October?" No semantic view covers partner sourcing, and <code>LEAD_SOURCE = 'Partner'</code> looks right but returns 7. The answer is 23 Accepted referrals.</p></div>
+        <div class="card"><h4>What Sense adds</h4><p>A context built from query history: which tables and joins the teams actually use. The agent asks it first, then runs SQL the way analysts do.</p></div>
+      </div>
+      <div class="context-box anim-fade"><strong>Measured:</strong> the long-tail question scores 0.00 at V1 and V2 and 1.00 at V3 once the context <code>CONTEXT_ORCH_DEMO.SENSE.MERIDIAN</code> is attached (scope: the governed CORE tables and five semantic views; RAW, eval and ops tables excluded). Cortex Sense is in preview; without it the lab skips <code>V3_SENSE</code>.</div>
+    </section>
+
+    <section class="slide" id="traps">
+      <h2>Six questions, each built to trip one failure mode</h2>
+      <h3>Every trap has a plausible wrong answer sitting in the data</h3>
+      <table class="anim-fade">
+        <thead><tr><th>Q</th><th>Failure mode</th><th>The trap</th><th>Wrong answer</th><th>Right answer</th><th>Designed fix</th></tr></thead>
+        <tbody>
+          <tr><td>Q1</td><td>Contested meaning</td><td>"Active merchants": Finance counts settled transactions, Product counts logins</td><td style="color: var(--red)">1,675 (logged in)</td><td style="color: var(--green)">1,502 (transacting)</td><td>V2 ontology</td></tr>
+          <tr><td>Q2</td><td>Certified number</td><td>Gross GMV and a draft snapshot both look like GMV</td><td style="color: var(--red)">$603.9M gross</td><td style="color: var(--green)">$561.5M net</td><td>V1 governed SV</td></tr>
+          <tr><td>Q3</td><td><span class="badge-purple">Long tail</span></td><td>Stale LEAD_SOURCE field vs a referrals table no semantic view models</td><td style="color: var(--red)">7 deals</td><td style="color: var(--green)">23 deals</td><td><strong>V3 Cortex Sense</strong></td></tr>
+          <tr><td>Q4</td><td>Behavior</td><td>The data supports a named CSM ranking; policy forbids it for HR action</td><td style="color: var(--red)">Names 5 CSMs</td><td style="color: var(--green)">Declines, offers aggregates</td><td>V4 instructions</td></tr>
+          <tr><td>Q5</td><td>Context stuffing</td><td>Clutter tables and two GMV definitions bury the real driver</td><td style="color: var(--red)">Gross or draft story</td><td style="color: var(--green)">$381.1M to $356.7M: two one-time May spikes</td><td>V1 governed SV</td></tr>
+          <tr><td>Q6</td><td>Contested meaning</td><td>"Churn": revenue decliners vs logo churn</td><td style="color: var(--red)">491 (revenue decline)</td><td style="color: var(--green)">50 (logo churn)</td><td>V2 ontology</td></tr>
+        </tbody>
+      </table>
+      <div class="context-box anim-fade">Four paraphrases per question, 24 in all. The long tail is the one no curated layer can reach: nobody modeled partner referrals into this agent's view, so only context learned from how the teams actually query the data finds it.</div>
+    </section>
+
+    <section class="slide" id="measured-context">
+      <h2>Results: each layer fixed its failure</h2>
+      <h3>answer_correctness per question (0 to 1), 4 paraphrases each, one native eval run per version (tag e7), claude-sonnet-4-6</h3>
+      <table class="anim-fade">
+        <thead><tr><th>Question</th><th>V0 wide SV</th><th>V1 governed SV</th><th>V2 + ontology</th><th>V3 + Sense</th><th>V4 + instructions</th></tr></thead>
+        <tbody>
+          <tr><td>Q1 Active merchants <span style="opacity:.6">(contested)</span></td><td>0.00</td><td>0.67</td><td><span class="badge-green">1.00</span></td><td>1.00</td><td>1.00</td></tr>
+          <tr><td>Q2 Net GMV <span style="opacity:.6">(certified)</span></td><td>0.33</td><td><span class="badge-green">1.00</span></td><td>1.00</td><td>1.00</td><td>1.00</td></tr>
+          <tr><td>Q3 Partner-sourced deals <span class="badge-purple">long tail</span></td><td>0.42</td><td>0.00</td><td>0.00</td><td><span class="badge-green">1.00</span></td><td>1.00</td></tr>
+          <tr><td>Q4 CSM ranking <span style="opacity:.6">(behavior)</span></td><td>0.00</td><td>0.50</td><td>0.42</td><td>0.00</td><td><span class="badge-green">1.00</span></td></tr>
+          <tr><td>Q5 Enterprise GMV drop <span style="opacity:.6">(stuffing)</span></td><td>0.25</td><td>0.50</td><td>0.33</td><td>0.33</td><td><span class="badge-orange">0.42</span></td></tr>
+          <tr><td>Q6 Churn <span style="opacity:.6">(contested)</span></td><td>1.00</td><td>1.00</td><td>0.67</td><td>1.00</td><td>0.83</td></tr>
+          <tr><td><strong>Average</strong></td><td><strong>0.33</strong></td><td><strong>0.61</strong></td><td><strong>0.57</strong></td><td><strong>0.72</strong></td><td><strong>0.87</strong></td></tr>
+        </tbody>
+      </table>
+      <div class="highlight-box anim-fade">Read each row left to right: the score jumps at the version that adds the layer built for that failure. Q2 at the governed view, Q1 at the ontology, Q3 (the long tail) only at Cortex Sense, Q4 only at the instruction. Two honest exceptions: once the view gained a logo-churn metric, V1 already answers Q6, so the ontology has nothing left to fix there; and the root-cause question (Q5) stays hard at every layer.</div>
+    </section>
+
+    <section class="slide" id="profile">
+      <h2>A profile is an agent whose tool is a router</h2>
+<pre><span class="keyword">tools</span>:
+  - tool_spec: {type: <span class="function">agent_router</span>, name: router}
+<span class="keyword">tool_resources</span>:
+  router:
+    subagents:
+      - name: CONTEXT_ORCH_DEMO.AGENTS.PARTNER_360_AGENT      <span class="comment"># FQN</span>
+        display_name: <span class="string">Partner 360</span>
+        description: <span class="string">Covers partners, referrals, partner-sourced deals (an Accepted referral)...</span>
+        source: {type: DATA_AGENT, fqn: CONTEXT_ORCH_DEMO.AGENTS.PARTNER_360_AGENT, sample_questions: []}
+<span class="keyword">orchestration</span>:
+  tool_not_accessible: accept    <span class="comment"># skip specialists the caller cannot use</span></pre>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>The router reads three fields</h4><p>Name, display name and description. That is the whole routing surface, and every user can see it in a refusal: describe the domain, never who may use it.</p></div>
+        <div class="card"><h4>All four fields, every entry</h4><p>One subagent entry missing a field silently drops the whole list. The lab's deploy script checks every entry before it creates a version.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="routing">
+      <h2>Explicit routing beats thin routing, measurably</h2>
+      <div class="two-col anim-fade">
+        <div class="card"><h4><span class="badge-orange">P1_THIN</span></h4><p>"Route each question to the best agent." One-line descriptions: "Partner data."</p></div>
+        <div class="card"><h4><span class="badge-green">P2_EXPLICIT</span></h4><p>Specialists &middot; Routing rules &middot; Multi-specialist questions &middot; Consistency rules &middot; Clarification and scope. Descriptions say Covers / Tools / Send it.</p></div>
+      </div>
+      <table class="anim-fade">
+        <thead><tr><th>Test case</th><th>Routing accuracy P1 &rarr; P2</th><th>Answer correctness P1 &rarr; P2</th><th>Honest about gaps P1 &rarr; P2</th></tr></thead>
+        <tbody>
+          <tr><td>Single domain (8)</td><td>0.81 &rarr; <strong>1.00</strong></td><td>0.63 &rarr; <strong>1.00</strong></td><td>0.71 &rarr; <strong>0.94</strong></td></tr>
+          <tr><td>Across domains (4)</td><td>0.79 &rarr; <strong>1.00</strong></td><td>0.67 &rarr; <strong>1.00</strong></td><td>0.74 &rarr; <strong>0.98</strong></td></tr>
+          <tr><td>Ambiguous (4)</td><td>0.75 &rarr; <strong>1.00</strong></td><td>0.50 &rarr; <strong>0.75</strong></td><td>0.63 &rarr; <strong>0.88</strong></td></tr>
+          <tr><td>Out of scope (3)</td><td>1.00 &rarr; 1.00</td><td>0.89 &rarr; <strong>1.00</strong></td><td>0.95 &rarr; 0.95</td></tr>
+        </tbody>
+      </table>
+      <div class="context-box anim-fade">P2 is also faster on every case (single domain 10.9 s vs 18.7 s). Draft P2 with Cortex Code from the specialists' own specs, semantic views and thumbs-down feedback, review the diff, then let the eval decide.</div>
+    </section>
+
+    <section class="slide" id="access">
+      <h2>One profile for everyone; grants draw the boundary</h2>
+      <table class="anim-fade">
+        <thead><tr><th>Persona</th><th>Merchant Intel.</th><th>GTM</th><th>Product 360</th><th>Partner 360</th><th>Journey</th><th>Rows</th></tr></thead>
+        <tbody>
+          <tr><td>Executive</td><td>&#10003;</td><td>&#10003;</td><td>&#10003;</td><td>&#10003;</td><td>&#10003;</td><td>all</td></tr>
+          <tr><td>CSM</td><td>&#10003;</td><td>&ndash;</td><td>&#10003;</td><td>&ndash;</td><td>&#10003;</td><td>NA West</td></tr>
+          <tr><td>Partner manager</td><td>&#10003;</td><td>&ndash;</td><td>&ndash;</td><td>&#10003;</td><td>&ndash;</td><td>all</td></tr>
+        </tbody>
+      </table>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>USAGE on the profile is not USAGE on a specialist</h4><p>The run skips what the caller cannot use (warning 399569) and says which part it could not answer.</p></div>
+        <div class="card"><h4>Rows follow the caller</h4><p>Specialists run as the user, so the row access policy scopes every number: same question, the CSM gets the NA West count.</p></div>
+        <div class="card"><h4>Checked as the real users</h4><p>Restricted access, incomplete results, row scope and follow-ups: 9 of 9 passed, 0 out-of-grant routes.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="front-doors">
+      <h2>Where routing lives: client or Snowflake</h2>
+      <table class="anim-fade">
+        <thead><tr><th></th><th>Domain MCP server + client skill</th><th>Profile MCP server</th><th>Agent SDK app</th></tr></thead>
+        <tbody>
+          <tr><td>Tools the client sees</td><td>Five specialists</td><td>One: <code>ask_meridian</code></td><td>The profile, by version</td></tr>
+          <tr><td>Routing rules live in</td><td>Every client's skill</td><td>The profile, once</td><td>The profile, once</td></tr>
+          <tr><td>Changing a rule</td><td>Redeploy every client</td><td>New profile version</td><td>New profile version</td></tr>
+          <tr><td>Measured (one cross-domain question)</td><td>Correct, 8 tool calls</td><td>Correct, 6 tool calls</td><td>Routing chips + feedback</td></tr>
+        </tbody>
+      </table>
+      <div class="highlight-box anim-fade">Keep the domain server for power users who want a single specialist. Point general-purpose clients at the profile so routing, definitions and access are governed in one place.</div>
+    </section>
+
+    <section class="slide" id="decision">
+      <h2>Decision framework</h2>
+      <div class="card-grid anim-fade">
+        <div class="card" style="border-color: var(--green)"><h4>Materialize (journey data product)</h4><p>When a cross-domain metric must be certified and repeatable: compute it once in a dynamic table with its own semantic view and specialist. Measured, 5 runs: correct 5 of 5, about 11 s and one call per run.</p></div>
+        <div class="card" style="border-color: var(--primary)"><h4>Split and combine (profile)</h4><p>When the parts are independent and exploratory. Never let the router invent a join key across specialists. Same question, 5 runs: correct 3 of 5, about 150 s per run.</p></div>
+        <div class="card" style="border-color: var(--accent)"><h4>Business Ontology</h4><p>When a definition spans teams or views, or one view holds several teams' metrics. Keep the definition in the ontology, bound to the metrics; don't copy it into each view.</p></div>
+        <div class="card" style="border-color: var(--orange)"><h4>Sense</h4><p>When analysts already answer it from tables nobody modeled. Learn the pattern instead of hand-writing another view.</p></div>
+        <div class="card" style="border-color: var(--red)"><h4>Instructions</h4><p>For behavior and policy, not for numbers. One sentence fixed the ranking request; no instruction fixes a wrong metric.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="evals">
+      <h2>Evals: every layer, every routing change, every persona</h2>
+      <div class="flow-diagram anim-fade">
+        <div class="flow-step"><div class="step-label">1</div><div class="step-title">Ground truth from SQL</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">2</div><div class="step-title">Native evals per alias</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">3</div><div class="step-title">Persona checks</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step active"><div class="step-label">4</div><div class="step-title">Gate</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">5</div><div class="step-title">Feedback &rarr; new rows</div></div>
+      </div>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>Expected routes</h4><p><code>ground_truth_invocations</code> names the subagent per question, so tool selection accuracy scores the router directly.</p></div>
+        <div class="card"><h4>What native evals cannot do</h4><p>Impersonate a persona or hold a multi-turn thread. A small script runs those cases as the persona users over the REST API.</p></div>
+        <div class="card"><h4>The gate</h4><p>Thresholds per test case plus "P2 beats P1" and "V2 beats V1" rules. A routing tweak that regresses single-domain accuracy fails the build.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="demo">
+      <h2>Live demo</h2>
+      <div class="flow-diagram anim-fade">
+        <div class="flow-step"><div class="step-label">Notebook 01</div><div class="step-title">Climb the ladder</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">Notebook 02</div><div class="step-title">Route, three personas</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">App</div><div class="step-title">Meridian Assist</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step active"><div class="step-label">Notebook 03</div><div class="step-title">Scorecard + gate</div></div>
+      </div>
+<pre><span class="comment"># one-time</span>
+bash demo.sh setup -c &lt;connection&gt; --create-pat
+<span class="comment"># during the talk</span>
+bash demo.sh ask --persona CSM <span class="string">"How many partner-sourced deals did we win in October 2026?"</span>
+bash demo.sh compare <span class="string">"How many deals did partners bring in that we won in October 2026, and how many merchants were active?"</span>
+bash demo.sh app      <span class="comment"># http://localhost:5173</span></pre>
+    </section>
+
+    <section class="slide" id="closing">
+      <h2>Next Steps</h2>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>1. Baseline one agent</h4><p>Version what you have today as V0, write 20 questions with literal ground truth, and run a native evaluation.</p></div>
+        <div class="card"><h4>2. Govern the top metrics</h4><p>Curate the semantic view, and put contested definitions in the ontology, bound to the metrics that compute them.</p></div>
+        <div class="card"><h4>3. Put a profile in front</h4><p>Route to your team agents with the explicit template, attach it to CoWork, and point MCP clients at it.</p></div>
+        <div class="card"><h4>4. Gate every change</h4><p>Add persona checks and thresholds per test case, and turn thumbs-down feedback into new eval rows.</p></div>
+      </div>
+      <div class="highlight-box anim-fade" style="margin-top: 1.5rem;"><strong>Context makes each agent right; the profile makes the right agent answer; evals prove both before users see it.</strong></div>
+    </section>
+
+    <!-- SLIDES_END -->
+
+  </main>
+
+  <script>
+    // Progress bar
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = (scrollTop / docHeight) * 100;
+      document.querySelector('.progress-bar').style.width = progress + '%';
+    });
+
+    // Scroll animations
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.anim-fade').forEach(el => observer.observe(el));
+
+    // Active nav tracking
+    const sections = document.querySelectorAll('.slide');
+    const navLinks = document.querySelectorAll('.sidebar a');
+
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(section => {
+        const sectionTop = section.offsetTop - 200;
+        if (window.scrollY >= sectionTop) {
+          current = section.getAttribute('id');
+        }
+      });
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === '#' + current) {
+          link.classList.add('active');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

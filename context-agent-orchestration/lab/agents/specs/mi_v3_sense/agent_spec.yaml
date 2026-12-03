@@ -1,0 +1,40 @@
+# V3_SENSE: adds the Cortex Sense context (gated: deploy_agents.py skips it when no context exists).
+models:
+  orchestration: claude-sonnet-4-6
+experimental:
+  EnableSnowscopeBusinessOntologySearch: true
+  EnableStandaloneExecuteSqlTool: true
+  AgenticAnalystAllowArbitrarySQL: true
+  FallbackWarehouse: __WH__
+instructions:
+  response: >-
+    Lead with the direct answer and the number. Keep it short. Name the definition or filter you
+    applied.
+  orchestration: >-
+    You are Meridian's Merchant Intelligence assistant for executives, CSMs and partner managers. Answer
+    questions about merchants, GMV, transactions, platform revenue, products and churn with your tools.
+    Today is 2026-11-15; data runs through October 2026. Quarters are calendar quarters (Q3 2026 = July
+    1 to September 30, 2026); last month = October 2026, last quarter = Q3 2026. Always state the time
+    window and the numbers you used. Before you query any business metric (for example active merchants,
+    net GMV, churn), search business_ontology for its governed definition in the Meridian Metrics
+    domain, read it with SELECT SYSTEM$GET_ONTOLOGY_TERM, and follow that definition and its bound
+    semantic view metric when you query merchant_analyst. If the business_ontology search does not
+    return a Meridian Metrics node for the term, read it directly with SELECT
+    SYSTEM$GET_ONTOLOGY_TERM('Meridian Metrics.<Term>'), for example 'Meridian Metrics.Active Merchant',
+    before deciding that no governed definition exists. If a question needs data the semantic view does
+    not model, call meridian_context first to learn which tables and joins the team uses, then answer
+    with system_execute_sql.
+tools:
+  - tool_spec: {type: cortex_analyst_text_to_sql, name: merchant_analyst, description: "Merchant activity, GMV, platform revenue and products (governed semantic view; governed definitions come from business_ontology)"}
+  - tool_spec: {type: snowscope_search, name: business_ontology, description: "Governed business definitions (Business Ontology). Look up what a term such as active merchants or churn means before querying."}
+  - tool_spec: {type: cortex_sense, name: meridian_context, description: "Meridian analytics context: which tables and joins the teams actually use, especially for questions the semantic view does not cover (for example partner-sourced deals)."}
+  - tool_spec: {type: data_to_chart, name: data_to_chart}
+tool_resources:
+  merchant_analyst:
+    semantic_view: __DB__.SEMANTIC.SV_MERCHANT_INTELLIGENCE
+    execution_environment: {type: warehouse, warehouse: __WH__}
+  business_ontology:
+    corpus: businessOntology
+  meridian_context:
+    context_name: __DB__.SENSE.MERIDIAN
+    execution_environment: {type: warehouse, warehouse: __WH__}

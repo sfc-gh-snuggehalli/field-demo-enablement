@@ -42,6 +42,7 @@ module: run `./setup.sh`, then `cd app && npm run dev`.
 | Run the likely-to-sell score where the homeowner data already lives | ML engineers & product leaders who own a production score | Presentation + Hands-on Lab + App | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/likely-to-sell-ml/presentations/likely-to-sell-ml.html) |
 | Multi-Agent Orchestration over MCP: One Governed Front Door for Any AI Client | SEs, architects & AI platform teams | Presentation + Hands-on Lab + App | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/multi-agent-mcp/presentations/multi-agent-mcp.html) |
 | Call-Transcript Topics to Churn, Where the Data Already Lives | ML engineers, data scientists & data engineers | Presentation + Hands-on Lab | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/transcript-churn-ml/presentations/transcript-churn-ml.html) |
+| Context Engineering and Agent Orchestration | Data & analytics leaders, analytics engineers, AI platform teams | Presentation + Hands-on Lab + App | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/context-agent-orchestration/presentations/context-agent-orchestration.html) |
 <!-- MODULE_TABLE_END -->
 
 ---
@@ -291,6 +292,25 @@ Recorded calls become topics, price sentiment and churn features without the tex
 | `lab/app_setup.sql`, `app/` | Presenter path: live January step, account risk, semantic view, search service, agent, and the Streamlit story app |
 | `lab/cleanup.sql` | Tear everything down to start fresh |
 
+### Context Engineering and Agent Orchestration
+
+**Location:** `context-agent-orchestration/`
+
+First, give agents the meaning behind the data: a governed semantic view, Business Ontology terms, a Cortex Sense context for the long tail nobody modeled, and one policy instruction, each a versioned agent you can score. Then give every user one front door: a CoWork profile that routes to five team specialists with explicit routing instructions. Grants and a row access policy decide what each persona reaches. The same profile serves CoWork, MCP clients and an Agent SDK app on Snowflake App Runtime, and native evaluations, persona checks and a gate measure every change.
+
+| File | Description |
+|------|-------------|
+| `presentations/context-agent-orchestration.html` | Slide deck (16 slides) |
+| `presentations/context-agent-orchestration-speaker-notes.md` | Speaker notes |
+| `demo_script.md` | 60-minute run of show |
+| `demo.sh`, `pyproject.toml`, `uv.lock` | Setup, ontology, versioned agents, evals, persona checks, gate, MCP compare, app, CoWork attach and teardown |
+| `lab/setup.sql`, `lab/comment_egress.sql`, `lab/access.sql` | Data with planted traps, semantic views, specialists, persona boundary, MCP servers |
+| `lab/agents/specs/`, `lab/deploy_agents.py`, `lab/ontology.py` | Context-ladder versions (V0 to V4) and profile versions (P1, P2); Business Ontology terms |
+| `lab/0[1-3]-*.ipynb` | Context engineering, orchestration, evals; a CHECK per section |
+| `lab/evals/`, `lab/run_evals.py`, `lab/persona_eval.py` | Eval sets, native evaluations, persona checks and the regression gate |
+| `app/` | Meridian Assist: Agent SDK app (local and Snowflake App Runtime) |
+| `lab/cleanup.sql` | Tear everything down to start fresh |
+
 <!-- MODULE_SECTIONS_END -->
 
 ---
@@ -483,6 +503,20 @@ field-demo-enablement/
 │       ├── setup.sql
 │       ├── app_setup.sql
 │       └── cleanup.sql
+├── context-agent-orchestration/  # Context engineering + CoWork profile orchestration, with evals
+│   ├── README.md
+│   ├── demo_script.md
+│   ├── demo.sh
+│   ├── pyproject.toml, uv.lock
+│   ├── presentations/
+│   │   ├── context-agent-orchestration.html
+│   │   └── context-agent-orchestration-speaker-notes.md
+│   ├── lab/
+│   │   ├── 01-context-engineering.ipynb, 02-orchestration.ipynb, 03-evals.ipynb
+│   │   ├── setup.sql, comment_egress.sql, access.sql, cleanup.sql
+│   │   ├── agents/specs/, evals/, sense/, routing_skill/, prompts/
+│   │   └── deploy_agents.py, ontology.py, run_evals.py, persona_eval.py, ask.py, host_sim.py
+│   └── app/                     # Meridian Assist: Agent SDK app + app-runtime/ (Next.js for App Runtime)
 <!-- REPO_TREE_END -->
 ```
 
