@@ -15,7 +15,7 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 - Every LLM call, including the optimizer's own calls, goes through one endpoint, is traced in your account, and is attributed and capped per user.
 
 **Presenter Notes:**
-- Cortex AI Gateway and Gateway Tools are in preview, in AWS commercial regions only. Confirm the audience's region before promising a hands-on.
+- Cortex AI Gateway inference, observability and cost management are generally available (November 3, 2026) in AWS, Azure and GCP commercial regions. Gateway Tools (slide 6) is in Public Preview in AWS commercial regions only. Confirm the audience's cloud and region before promising Tools; everything else in the deck applies on any commercial region.
 
 **References:**
 - https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-ai-gateway
@@ -89,8 +89,8 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 
 **Talking Points:**
 - Gateway Tools connects AI clients (CoCo Desktop and CLI, Claude, Cursor) to business tools over MCP. It's in Public Preview as of October 19, 2026, in AWS commercial regions.
-- The admin (ACCOUNTADMIN) enables servers in Snowsight under AI & ML > AI Gateway > MCP & Tools. Glean isn't in the catalog, so it's added as a custom server: the URL must end in `/mcp`, with OAuth. The catalog Snowflake server is pointed at MEDTECH_MCP.
-- Tool policies: the admin restricts which tools a server exposes. Here Glean exposes only read-only tools: search, read_document and chat.
+- The admin (ACCOUNTADMIN) enables servers in Snowsight under AI Gateway > MCP & Tools. Glean isn't in the catalog, so it's added as a custom server: the URL must end in `/mcp`, with OAuth. The catalog Snowflake server is pointed at MEDTECH_MCP.
+- Tool policies: the admin restricts which tools a server exposes. Here Glean exposes only read-only tools: search, read_document and chat. Glean's server also offers write tools (artifacts, comments, memory), which is exactly why the policy matters.
 - Grant `SNOWFLAKE$OPS.MCP$USER` and CoCo discovers the servers automatically. Each user completes their own OAuth.
 - One CoCo Desktop prompt combines enterprise knowledge from Glean with governed account numbers from the Snowflake agent. Tool-call activity lands in `AGENT_TRACE_TABLE` and on the Tools Activity page.
 
@@ -109,7 +109,7 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 ## Slide 7: What is Cortex AI Gateway?
 
 **Talking Points:**
-- It provides inference, observability and cost management, governed by two privileges.
+- It provides inference, observability and cost management, governed by two privileges. All three are generally available.
 - `USAGE` sends requests, and `MONITOR` reads traces and usage.
 
 **Presenter Notes:**
@@ -127,7 +127,7 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 - Chat Completions covers non-Claude models; Messages covers Claude. Point an existing SDK's base URL at the gateway and send a PAT as a Bearer token.
 
 **Presenter Notes:**
-- Gotchas we hit building the lab: underscores in the account host break TLS (use hyphens). GPT-5 models reject `max_tokens` (use `max_completion_tokens`), and only gpt-5.4 accepts a custom temperature. Claude on `/chat/completions` returns a 400.
+- Gotchas we hit building the lab: underscores in the account host break TLS (use hyphens). GPT-5 models reject `max_tokens` (use `max_completion_tokens`), and only gpt-5.4 accepts a custom temperature. Newer Claude models (claude-sonnet-5-5, claude-haiku-5-5) reject `temperature`. Claude on `/chat/completions` returns a 400.
 - Which models are available depends on the account and cross-region settings. Check with a quick call, or `DESCRIBE AI GATEWAY SNOWFLAKE`.
 - PATs are subject to network and authentication policies; check `PAT_POLICY` if calls return 401.
 
@@ -157,12 +157,14 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 **Talking Points:**
 - Each span is one row with standard OpenTelemetry attributes: model, tokens, status, duration and HTTP code.
 - Tools calls (CoCo to Glean) get gateway spans with client, user, server, tool and latency, but not arguments or results yet; CoCo can't export client telemetry today (on the roadmap). Any OpenTelemetry client can send its own spans to `<gateway>/telemetry/v1/traces`. The LangChain agent does, and it calls Glean through the same Tools endpoint as CoCo (MCP OAuth against the gateway, as a Snowflake user), so its Glean calls show the gateway's record and the arguments and results side by side under one trace_id (Trace Analyzer > MCP tool calls).
-- Three grouping levels: conversation via a header, trace via traceparent, and span.
+- Three grouping levels: conversation via a header, trace via traceparent, and span. A W3C `baggage` header adds the agent (`gen_ai.agent.id`, `gen_ai.agent.name`), so one user running several agents splits cleanly.
+- Keep sensitive prompts out: list a tag in `capture_payload.exclude_tags` and set it on the users who handle sensitive content. Their requests are still traced and costed, with `snow.ai_gateway.payload_capture = SUPPRESSED_BY_POLICY` and no content. The lab does this for the market access persona.
 
 **Presenter Notes:**
 - Payload capture is opt-in and makes the trace table sensitive, so recommend scoping MONITOR tightly. Records are capped at 1 MB; larger ones are truncated in the middle.
 - Trace ingestion and storage are billed like other telemetry.
-- The Snowsight page AI & ML > Cortex AI Gateway shows the same data without SQL.
+- Snowsight's AI Gateway > Observability page shows the same data without SQL. Its **Analytics** tab (preview, all accounts) charts models, reliability, tools and sessions; pick a warehouse in the page header. Spans clients send over OTLP aren't counted there.
+- The exclusion applies from the user's next request; older spans keep what they captured.
 
 **References:**
 - https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-ai-gateway/observability
@@ -227,18 +229,22 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 **Talking Points:**
 - Attribute: every gateway request is billed to the calling user; a COST_CENTER tag on users gives chargeback by team.
 - Cap: budgets for team spend, per-user quotas for individual limits (daily, weekly, monthly) on the AI GATEWAY domain.
-- Enforce: at the limit the platform denies the user's next request with HTTP 403 and tells them when access returns.
+- Enforce: at the limit the platform denies the user's next request with HTTP 403 and tells them when access returns. The user can check their own limits and block status with `SELECT * FROM TABLE(SNOWFLAKE.LOCAL.MY_BUDGET_SUMMARY())`, no grants needed.
+- Adjust: a per-user override changes one user's limit for one cycle, with an optional expiry, without touching the tier or its scope. Raising it above the user's spend clears the block in about 5-10 minutes.
 
 **Presenter Notes:**
 - Enforcement is evaluated within minutes of the spend, so a user can overshoot. Size limits with headroom.
-- Blocks clear at the cycle reset (00:00 UTC for daily) or about 5-10 minutes after the limit is raised.
-- One quota applies one limit to all its users. For tiers, tag users (for example QUOTA_TIER) and scope each quota with INTERSECTION.
+- Blocks clear at the cycle reset (00:00 UTC for daily), about 5-10 minutes after the limit is raised, or after a per-user override above the user's spend.
+- One quota applies one default limit to all its users. For tiers, tag users (for example QUOTA_TIER) and scope each quota with INTERSECTION, or scope by role with `SET_QUOTA_USER_SCOPE`. Use overrides (up to 200 per quota) for exceptions.
+- When quotas overlap on a domain, the lowest limit binds; `MY_BUDGET_SUMMARY()` lists every quota covering the user.
 - Quota limits are whole credits; 1 credit per day is the smallest. The lab uses three tiers: FIELD 5/day, ANALYST 15/day, PLATFORM 40/day and 150/week.
 - A block covers every AI domain the user touches, not just the gateway, so don't demo it on your own user.
 - Creating quotas needs SNOWFLAKE.QUOTA_CREATOR plus CREATE SNOWFLAKE.CORE.QUOTA on the schema. Budgets need SNOWFLAKE.BUDGET_CREATOR.
 
 **References:**
 - https://docs.snowflake.com/en/user-guide/budgets/per-user-quotas
+- https://docs.snowflake.com/en/user-guide/budgets/per-user-quotas-overrides
+- https://docs.snowflake.com/en/sql-reference/functions/my_budget_summary-snowflake-local
 - https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-ai-gateway/cost-management
 
 ---
@@ -250,6 +256,7 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 
 **Presenter Notes:**
 - `FROM SPECIFICATION` replaces the whole spec, so always start from `DESCRIBE AI GATEWAY` output.
+- `exclude_tags` takes `database.schema.tag`; the `ALTER` fails if the tag doesn't exist, only tags set directly on users count, and the tag's value doesn't matter. The slide's `GOV.TAGS.PAYLOAD_CAPTURE_EXEMPT` is an example name; the lab uses `CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC.PAYLOAD_CAPTURE_EXEMPT`.
 
 **References:**
 - https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-ai-gateway
@@ -269,7 +276,7 @@ Scenario: a field sales assistant for a global medical device manufacturer. A La
 **Presenter Notes:**
 - Traces usually appear within 20-40 seconds of the call.
 - Run the Trace Analyzer from a laptop with a PAT (`streamlit run`): that's where Live prompt and Experiments calls are traced. Inside Snowflake, the container session token is served but not traced in testing, and a PAT from the container is rejected by account network policies (HTTP 401, INCOMING_REQUEST_BLOCKED).
-- At least 30 minutes before presenting, run `./demo.sh traffic` (the commercial personas) and `./demo.sh burst` (the territory-planning batch agent runs away until its FIELD quota blocks it; about 6 credits, 20 minutes). The block lasts until 00:00 UTC.
+- At least 30 minutes before presenting, run `./demo.sh traffic` (the commercial personas) and `./demo.sh burst` (the territory-planning batch agent runs away until its FIELD quota blocks it; about 6 credits, 20 minutes). The block lasts until the next 00:00 UTC.
 - Complete your own Glean OAuth in CoCo Desktop before the session.
 - See `demo_script.md` for the full run-of-show.
 

@@ -40,6 +40,10 @@ def load_traces(lookback_days: int) -> pd.DataFrame:
             TRY_TO_NUMBER(RECORD_ATTRIBUTES:"gen_ai.usage.input_tokens"::STRING)  AS INPUT_TOKENS,
             TRY_TO_NUMBER(RECORD_ATTRIBUTES:"gen_ai.usage.output_tokens"::STRING) AS OUTPUT_TOKENS,
             RECORD_ATTRIBUTES:"gen_ai.conversation.id"::STRING  AS CONVERSATION_ID,
+            -- Set from the caller's W3C baggage header (gen_ai.agent.name=...)
+            RECORD_ATTRIBUTES:"gen_ai.agent.name"::STRING       AS AGENT_NAME,
+            -- CAPTURED, NOT_REQUESTED, SUPPRESSED_BY_POLICY (exclude_tags) or SUPPRESSED_ON_ERROR
+            RESOURCE_ATTRIBUTES:"snow.ai_gateway.payload_capture"::STRING AS PAYLOAD_CAPTURE,
             SCOPE:"name"::STRING                                AS SCOPE_NAME
         FROM TABLE(AGENT_TRACE_TABLE('SNOWFLAKE'))
         WHERE TIMESTAMP > DATEADD('day', -{lookback_days}, CURRENT_TIMESTAMP())

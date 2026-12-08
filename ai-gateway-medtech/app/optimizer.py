@@ -78,14 +78,14 @@ def chat_json(prompt: str, required: list[str], *, role: str, run_id: str,
     attempts: list[GatewayResult] = []
     traceparent, _ = new_traceparent()
     res = chat(prompt + instruction, model, system=system, max_tokens=max_tokens,
-               traceparent=traceparent, conversation_id=conv, json_mode=True)
+               traceparent=traceparent, conversation_id=conv, json_mode=True, agent="optimizer")
     attempts.append(res)
     obj = _parse_json(res.content) if res.ok else None
     if res.ok and (obj is None or not all(k in obj for k in required)):
         traceparent, _ = new_traceparent()
         repair = chat(f"Your previous reply was not the required JSON.\n\nPrevious reply:\n{res.content[:4000]}"
                       f"{instruction}", model, system=system, max_tokens=max_tokens,
-                      traceparent=traceparent, conversation_id=conv)
+                      traceparent=traceparent, conversation_id=conv, agent="optimizer")
         attempts.append(repair)
         obj = _parse_json(repair.content) if repair.ok else None
     if obj is not None and not all(k in obj for k in required):

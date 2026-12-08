@@ -58,6 +58,16 @@ with st.container(border=True):
 
 st.altair_chart(span_waterfall(spans), use_container_width=True)
 
+gateway_spans = spans["SCOPE_NAME"] == "aigateway/tracing"
+agents = spans.loc[gateway_spans, "AGENT_NAME"].dropna().unique()
+capture = spans.loc[gateway_spans, "PAYLOAD_CAPTURE"].dropna().unique()
+st.caption(
+    f"User: {', '.join(spans['USER_NAME'].dropna().unique()) or '-'}  |  "
+    f"Agent (baggage): {', '.join(agents) or 'not sent'}  |  "
+    f"Payload capture: {', '.join(capture) or '-'}"
+)
+withheld = "SUPPRESSED_BY_POLICY" in capture
+
 
 def _parse(v):
     if v is None or (isinstance(v, float) and pd.isna(v)):
@@ -71,7 +81,14 @@ def _parse(v):
 
 
 st.subheader("Span payloads")
-if spans["INPUT_MESSAGES"].isna().all() and spans["TOOL_ARGUMENTS"].isna().all():
+if withheld:
+    st.warning(
+        "Content withheld by policy: this user carries a tag listed in "
+        "`logging.capture_payload.exclude_tags`, so the gateway logged who, which model, "
+        "tokens and latency, but not the prompt or response.",
+        icon=":material/shield_lock:",
+    )
+elif spans["INPUT_MESSAGES"].isna().all() and spans["TOOL_ARGUMENTS"].isna().all():
     st.info(
         "No prompt/response content on these spans. Payload capture records content "
         "only when `logging.capture_payload.request_response: true` is in the gateway spec."

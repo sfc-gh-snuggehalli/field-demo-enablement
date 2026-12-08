@@ -45,6 +45,18 @@ with st.container(border=True):
     row[4].metric("Input tokens", f"{in_tok:,.0f}")
     row[5].metric("Output tokens", f"{out_tok:,.0f}")
 
+# Payload capture: exclude_tags in the gateway spec keeps a tagged user's content out
+capture = udf.get("PAYLOAD_CAPTURE", pd.Series(dtype=str)).dropna()
+if (capture == "SUPPRESSED_BY_POLICY").any():
+    st.info(
+        f"Payload capture is off for {selected} by policy: {int((capture == 'SUPPRESSED_BY_POLICY').sum()):,} "
+        "requests traced with metadata only (user, model, tokens, latency). The user carries a "
+        "tag listed in `logging.capture_payload.exclude_tags`.",
+        icon=":material/shield_lock:",
+    )
+elif not capture.empty:
+    st.caption("Payload capture: " + ", ".join(f"{k} {v:,}" for k, v in capture.value_counts().items()))
+
 # ---------------------------------------------------------------------------
 # Models used + latency distribution
 # ---------------------------------------------------------------------------
@@ -121,7 +133,8 @@ if not multi.empty:
 # ---------------------------------------------------------------------------
 st.subheader("Span detail")
 st.dataframe(
-    udf[["TRACE_ID", "REQUEST_MODEL", "STATUS_CODE", "HTTP_STATUS", "DURATION_MS", "INPUT_TOKENS", "OUTPUT_TOKENS", "START_TIMESTAMP"]]
+    udf[[c for c in ("TRACE_ID", "AGENT_NAME", "REQUEST_MODEL", "STATUS_CODE", "HTTP_STATUS", "DURATION_MS",
+                     "INPUT_TOKENS", "OUTPUT_TOKENS", "PAYLOAD_CAPTURE", "START_TIMESTAMP") if c in udf]]
     .sort_values("START_TIMESTAMP", ascending=False),
     hide_index=True,
     height=400,

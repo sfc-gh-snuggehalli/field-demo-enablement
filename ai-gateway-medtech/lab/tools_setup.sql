@@ -1,7 +1,7 @@
 -- =============================================================================
 -- AI Gateway Tools: Glean + Snowflake MCP for CoCo Desktop (run AFTER setup.sql)
 -- =============================================================================
--- Tools (AI & ML > AI Gateway > MCP & Tools) is administered in Snowsight by
+-- Tools (AI Gateway > MCP & Tools) is administered in Snowsight by
 -- ACCOUNTADMIN. Do the UI steps in the README ("Gateway Tools: Glean and Snowflake
 -- MCP") first: enabling Tools creates the SNOWFLAKE$OPS database used below.
 --

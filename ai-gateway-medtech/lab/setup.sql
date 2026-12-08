@@ -1038,9 +1038,18 @@ $$;
 --
 -- The spec defines:
 --   models:   allowlist of model name patterns (* = all models)
---   logging:  trace capture, client telemetry, payload recording
+--   logging:  trace capture, client telemetry, payload recording, and the tag
+--             that keeps a user's prompts and responses out of the trace table
 -- FROM SPECIFICATION replaces the WHOLE spec, so always submit every field.
 -- Requires ACCOUNTADMIN.
+
+-- Users carrying this tag are still traced at the metadata level (user, model,
+-- tokens, latency), but their prompts, responses and tool content are not
+-- captured. The tag's value doesn't matter, and the tag must exist before the
+-- spec names it. Section 9b sets it on the market access persona.
+USE ROLE SYSADMIN;
+CREATE TAG IF NOT EXISTS CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC.PAYLOAD_CAPTURE_EXEMPT
+  COMMENT = 'Users whose gateway prompts and responses are not captured (metadata only)';
 
 USE ROLE ACCOUNTADMIN;
 
@@ -1053,6 +1062,8 @@ logging:
   enable_client_telemetry: true
   capture_payload:
     request_response: true
+    exclude_tags:
+      - CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC.PAYLOAD_CAPTURE_EXEMPT
 $$;
 
 -- Let the lab role read traces (AGENT_TRACE_TABLE + usage views need MONITOR)
@@ -1077,7 +1088,7 @@ DESCRIBE AI GATEWAY SNOWFLAKE;
 -- here Glean (custom server) and this account's MEDTECH_MCP (catalog "Snowflake"
 -- server). The Snowflake server entry needs a Snowflake OAuth client whose redirect
 -- URI is the Tools callback. Enabling servers in Tools is done in Snowsight
--- (AI & ML > AI Gateway > MCP & Tools); then run lab/tools_setup.sql. See README.
+-- (AI Gateway > MCP & Tools); then run lab/tools_setup.sql. See README.
 CREATE SECURITY INTEGRATION IF NOT EXISTS GATEWAY_MEDTECH_TOOLS_OAUTH
   TYPE = OAUTH
   OAUTH_CLIENT = CUSTOM
@@ -1291,6 +1302,9 @@ GRANT USAGE ON AI GATEWAY SNOWFLAKE TO ROLE GATEWAY_MEDTECH_PLATFORM_RL;
 GRANT ROLE GATEWAY_MEDTECH_FIELD_RL    TO ROLE SYSADMIN;
 GRANT ROLE GATEWAY_MEDTECH_ANALYST_RL  TO ROLE SYSADMIN;
 GRANT ROLE GATEWAY_MEDTECH_PLATFORM_RL TO ROLE SYSADMIN;
+-- The batch agent checks its own quota with SNOWFLAKE.LOCAL.MY_BUDGET_SUMMARY()
+-- after a block (./demo.sh burst); that query needs a warehouse.
+GRANT USAGE ON WAREHOUSE GATEWAY_MEDTECH_WH TO ROLE GATEWAY_MEDTECH_FIELD_RL;
 
 -- Field sales
 CREATE USER IF NOT EXISTS GATEWAY_MEDTECH_REP_NORTHEAST TYPE = SERVICE
@@ -1325,6 +1339,11 @@ ALTER USER GATEWAY_MEDTECH_SALES_OPS SET TAG
   CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC.COST_CENTER = 'SALES_OPS', CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC.QUOTA_TIER = 'ANALYST';
 ALTER USER GATEWAY_MEDTECH_MARKET_ACCESS SET TAG
   CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC.COST_CENTER = 'COMMERCIAL_ANALYTICS', CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC.QUOTA_TIER = 'ANALYST';
+-- Market access works with payer and contract pricing, so its prompts and
+-- responses stay out of the trace table (exclude_tags in the section 7 spec).
+-- Its requests are still traced and costed; payload_capture = SUPPRESSED_BY_POLICY.
+ALTER USER GATEWAY_MEDTECH_MARKET_ACCESS SET TAG
+  CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC.PAYLOAD_CAPTURE_EXEMPT = 'true';
 
 -- AI platform team (model evaluation, new integrations)
 CREATE USER IF NOT EXISTS GATEWAY_MEDTECH_AI_PLATFORM TYPE = SERVICE

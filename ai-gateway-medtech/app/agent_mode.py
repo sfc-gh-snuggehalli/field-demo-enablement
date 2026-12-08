@@ -33,7 +33,7 @@ import tools_oauth  # noqa: E402
 CUSTOM = "Custom question..."
 # Every model verified with tool calling through the gateway (Claude runs on /v1/messages)
 AGENT_MODELS = ["openai-gpt-5.4", "openai-gpt-5.4-mini", "openai-gpt-5-mini", "openai-gpt-5-nano",
-                "claude-sonnet-4-5", "claude-haiku-4-5", "kimi-k3", "deepseek-v4-flash"]
+                "claude-sonnet-4-5", "claude-sonnet-5-5", "claude-haiku-4-5", "kimi-k3", "deepseek-v4-flash"]
 POLL_SECONDS, POLL_EVERY = 150, 5
 
 

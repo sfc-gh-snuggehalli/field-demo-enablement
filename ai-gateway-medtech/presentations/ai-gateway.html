@@ -590,7 +590,7 @@ $$;</pre>
         <div class="flow-step active"><div class="step-label">Catalog server</div><div class="step-title">Snowflake &rarr; MEDTECH_MCP</div></div>
       </div>
       <div class="card-grid anim-fade">
-        <div class="card" style="border-color: var(--primary)"><h4>Admin enables servers</h4><p>ACCOUNTADMIN works in Snowsight, AI &amp; ML &gt; AI Gateway &gt; MCP &amp; Tools. Glean is not in the catalog: it is added as a custom server whose URL ends in <code>/mcp</code>, with OAuth. The catalog Snowflake server points at MEDTECH_MCP.</p></div>
+        <div class="card" style="border-color: var(--primary)"><h4>Admin enables servers</h4><p>ACCOUNTADMIN works in Snowsight, AI Gateway &gt; MCP &amp; Tools. Glean is not in the catalog: it is added as a custom server whose URL ends in <code>/mcp</code>, with OAuth. The catalog Snowflake server points at MEDTECH_MCP.</p></div>
         <div class="card" style="border-color: var(--accent)"><h4>Tool policies</h4><p>The admin restricts which tools each server exposes. Here Glean exposes only its read-only tools: search, read_document and chat.</p></div>
         <div class="card" style="border-color: var(--green)"><h4>Discovery and identity</h4><p>Grant <code>SNOWFLAKE$OPS.MCP$USER</code> and CoCo discovers the servers automatically. Each user completes their own OAuth, so tools run under that user's identity.</p></div>
         <div class="card" style="border-color: var(--primary)"><h4>Activity you own</h4><p>Tool-call activity lands in <code>AGENT_TRACE_TABLE</code> and on the Tools Activity page, next to the inference traces.</p></div>
@@ -602,7 +602,7 @@ $$;</pre>
 
     <section class="slide" id="what-is">
       <h2>What is Cortex AI Gateway?</h2>
-  <h3>A governed inference endpoint that Snowflake provisions for you</h3>
+  <h3>A governed inference endpoint that Snowflake provisions for you <span class="badge-green">Generally Available</span></h3>
   <div class="card-grid anim-fade">
     <div class="card"><h4>Inference</h4><p>OpenAI Chat Completions and Anthropic Messages APIs. Any client that can override its base URL works: SDKs, LangChain, coding agents.</p></div>
     <div class="card"><h4>Observability</h4><p>One OpenTelemetry span per request in <code>AGENT_TRACE_TABLE('SNOWFLAKE')</code>: model, timing, tokens, status, and optionally the full prompt and response.</p></div>
@@ -610,6 +610,7 @@ $$;</pre>
     <div class="card"><h4>Access control</h4><p><code>USAGE</code> to send requests, <code>MONITOR</code> to read traces and usage. Model access still follows Cortex model RBAC.</p></div>
   </div>
   <div class="context-box anim-fade"><strong>Not the same as Cortex Inference:</strong> <code>/api/v2/cortex</code> accepts the same requests, but only traffic through <code>/api/v2/aigateways/SNOWFLAKE</code> gets the gateway's access control, traces and cost attribution.</div>
+  <div class="highlight-box anim-fade"><strong>Availability:</strong> inference, observability and cost management are generally available (November 3, 2026) in AWS, Azure and GCP commercial regions. Trace analytics in Snowsight is in preview for all accounts. Gateway Tools (MCP servers) is in Public Preview in AWS commercial regions.</div>
     </section>
 
     <section class="slide" id="inference">
@@ -660,9 +661,10 @@ llm = <span class="function">ChatOpenAI</span>(
       <tr><td>Conversation</td><td><code>gen_ai.conversation.id</code></td><td><code>x-snowflake-ai-gateway-conversation-id</code> header</td></tr>
       <tr><td>Trace (one agent turn)</td><td><code>trace_id</code></td><td>W3C <code>traceparent</code> header</td></tr>
       <tr><td>Span (one inference call)</td><td><code>span_id</code></td><td>recorded by the gateway</td></tr>
+      <tr><td>Agent</td><td><code>gen_ai.agent.id</code>, <code>gen_ai.agent.name</code></td><td>W3C <code>baggage</code> header</td></tr>
     </tbody>
   </table>
-  <div class="warning-box anim-fade">Prompt and response content is recorded only when <code>logging.capture_payload.request_response: true</code>. Treat the trace table as sensitive once it is on.</div>
+  <div class="warning-box anim-fade">Prompt and response content is recorded only when <code>logging.capture_payload.request_response: true</code>. Treat the trace table as sensitive once it is on. Users tagged with a tag listed in <code>capture_payload.exclude_tags</code> are still traced and costed, without content (<code>SUPPRESSED_BY_POLICY</code>). Snowsight's Observability <strong>Analytics</strong> tab charts the same table: models, reliability, tools and sessions.</div>
     </section>
 
     <section class="slide" id="optimization-loop">
@@ -728,9 +730,9 @@ llm = <span class="function">ChatOpenAI</span>(
   <div class="card-grid anim-fade">
     <div class="card" style="border-color: var(--primary)"><h4>Attribute</h4><p>Every gateway request lands in <code>AI_GATEWAY_USAGE_HISTORY</code> with its credits, model, tokens and calling user. A <code>COST_CENTER</code> tag on users turns that into chargeback by team.</p></div>
     <div class="card" style="border-color: var(--accent)"><h4>Cap</h4><p>Budgets track team spend (scoped by the same tag). Per-user quotas set daily, weekly and monthly credit limits on the <code>AI GATEWAY</code> domain, with notifications on actual or projected spend.</p></div>
-    <div class="card" style="border-color: var(--green)"><h4>Enforce</h4><p>With block enforcement on, a user at the limit is denied by the platform: HTTP 403, "exceeded the usage quota limit", with the restore time. The block clears at the cycle reset, or 5-10 minutes after the limit is raised.</p></div>
+    <div class="card" style="border-color: var(--green)"><h4>Enforce</h4><p>With block enforcement on, a user at the limit is denied by the platform: HTTP 403, "exceeded the usage quota limit", with the restore time. Users see their own limits and block status with <code>MY_BUDGET_SUMMARY()</code>. A per-user override (one user, one cycle, optional expiry) lifts one user without changing the tier; the block clears 5-10 minutes after.</p></div>
   </div>
-  <div class="warning-box anim-fade">Enforcement lands within minutes of the spend, not on each request, so a user can briefly overshoot; size limits with headroom. One limit applies to every user in a quota: use a tier tag and a second quota for heavier users.</div>
+  <div class="warning-box anim-fade">Enforcement lands within minutes of the spend, not on each request, so a user can briefly overshoot; size limits with headroom. One default limit applies to every user in a quota: use a tier tag or role scope and a second quota for heavier users, and overrides for exceptions.</div>
     </section>
 
     <section class="slide" id="admin">
@@ -744,6 +746,8 @@ logging:
   enable_client_telemetry: true
   capture_payload:
     request_response: true
+    exclude_tags:                <span class="comment"># tagged users: metadata only</span>
+      - GOV.TAGS.PAYLOAD_CAPTURE_EXEMPT
 $$;                              <span class="comment">-- replaces the whole spec</span>
 
 <span class="keyword">GRANT USAGE</span>   <span class="keyword">ON AI GATEWAY</span> SNOWFLAKE <span class="keyword">TO ROLE</span> app_team;      <span class="comment">-- send requests</span>
@@ -757,9 +761,9 @@ $$;                              <span class="comment">-- replaces the whole spe
   <div class="card-grid anim-fade">
     <div class="card" style="border-color: var(--primary)"><h4>1. Ask it</h4><p><code>./demo.sh ask "..."</code> runs the LangChain + MCP agent from a laptop on a share-loss and clinical evidence question, and prints its trace_id.</p></div>
     <div class="card" style="border-color: var(--accent)"><h4>2. CoCo Desktop + Tools</h4><p>One prompt combines governed account numbers from the Snowflake agent with consignment guidance from Glean. Tools Activity shows the tool calls.</p></div>
-    <div class="card" style="border-color: var(--green)"><h4>3. Snowsight + Trace Analyzer</h4><p>Find the same trace in AI &amp; ML &rarr; Cortex AI Gateway, then in the Trace explorer: span waterfall plus the captured system prompt, input and output.</p></div>
+    <div class="card" style="border-color: var(--green)"><h4>3. Snowsight + Trace Analyzer</h4><p>Find the same trace in AI Gateway &rarr; Observability and its Analytics tab, then in the Trace explorer: span waterfall, the agent that sent it, and the captured system prompt, input and output (or "withheld by policy").</p></div>
     <div class="card" style="border-color: var(--primary)"><h4>4. Close the loop</h4><p>AI diagnosis, an experiment with the rubric judge and the confidence interval, route by intent, and the Cost of optimization receipt.</p></div>
-    <div class="card" style="border-color: var(--accent)"><h4>5. Cost governance</h4><p>The same traffic as credits by cost center, a user over their daily quota, and the platform's block on their next request.</p></div>
+    <div class="card" style="border-color: var(--accent)"><h4>5. Cost governance</h4><p>The same traffic as credits by cost center, a user over their daily quota, the platform's block on their next request, what the blocked user sees, and a one-user override.</p></div>
   </div>
   <div class="context-box anim-fade"><strong>Presenter tip:</strong> run <code>live_agent.py --model not-a-real-model</code> once to show an error span land, then show it on the Overview error-rate chart.</div>
     </section>

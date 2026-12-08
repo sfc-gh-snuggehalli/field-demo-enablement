@@ -6,7 +6,8 @@
 -- drops the database (cascading the medical device tables, the knowledge corpus and
 -- Cortex Search service, both semantic views, the agent, the share-loss model, its
 -- monitor and predictions, MCP server, network rule, secret, the Streamlit app, the
--- eval/optimization/optimizer tables, the COST_CENTER and QUOTA_TIER tags, the
+-- eval/optimization/optimizer tables, the COST_CENTER, QUOTA_TIER and
+-- PAYLOAD_CAPTURE_EXEMPT tags, the
 -- tier quotas, GATEWAY_BUDGET and the notebook's GATEWAY_QUOTA)
 -- plus the account-level objects DROP DATABASE does NOT cascade.
 --
@@ -50,7 +51,7 @@ DROP WAREHOUSE IF EXISTS GATEWAY_MEDTECH_WH;
 DROP EXTERNAL ACCESS INTEGRATION IF EXISTS GATEWAY_MEDTECH_APP_EAI;
 
 -- OAuth client for the Snowflake server entry in AI Gateway Tools (setup.sql 7b).
--- Also remove the Glean and Snowflake servers in Snowsight: AI & ML > AI Gateway >
+-- Also remove the Glean and Snowflake servers in Snowsight: AI Gateway >
 -- MCP & Tools (Tools servers are not SQL objects).
 DROP SECURITY INTEGRATION IF EXISTS GATEWAY_MEDTECH_TOOLS_OAUTH;
 -- REVOKE DATABASE ROLE SNOWFLAKE$OPS.MCP$USER FROM ROLE SYSADMIN;   -- tools_setup.sql
@@ -64,7 +65,9 @@ DROP SECURITY INTEGRATION IF EXISTS GATEWAY_MEDTECH_TOOLS_OAUTH;
 -- setup.sql enabled client telemetry and payload capture and granted SYSADMIN
 -- access. Uncomment to return the gateway to metadata-only logging and remove the
 -- lab grants. Payload capture records full prompts/responses, so turn it off if
--- nothing else in the account needs it.
+-- nothing else in the account needs it. This also drops the lab's
+-- capture_payload.exclude_tags entry (PAYLOAD_CAPTURE_EXEMPT): once the database
+-- is dropped that tag no longer exists, so it stops excluding anyone anyway.
 
 -- ALTER AI GATEWAY SNOWFLAKE FROM SPECIFICATION $$
 -- schema_version: 1
@@ -103,6 +106,7 @@ DROP SECURITY INTEGRATION IF EXISTS GATEWAY_MEDTECH_TOOLS_OAUTH;
 -- DROP SNOWFLAKE.CORE.BUDGET IF EXISTS GATEWAY_BUDGET;
 -- DROP TAG IF EXISTS COST_CENTER;
 -- DROP TAG IF EXISTS QUOTA_TIER;
+-- DROP TAG IF EXISTS PAYLOAD_CAPTURE_EXEMPT;
 -- DROP MCP SERVER IF EXISTS MEDTECH_MCP;
 -- DROP AGENT IF EXISTS MEDTECH_SALES_AGENT;
 -- DROP MODEL MONITOR IF EXISTS SHARE_LOSS_MODEL_MONITOR;

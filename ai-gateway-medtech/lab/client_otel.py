@@ -12,6 +12,7 @@ result, which the gateway's own Tools spans don't capture yet.
 from __future__ import annotations
 
 import json
+from urllib.parse import quote
 
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -63,3 +64,15 @@ def payload(value) -> str:
     """JSON-encode a tool argument or result and truncate it for an attribute."""
     text = value if isinstance(value, str) else json.dumps(value, default=str)
     return text if len(text) <= MAX_ATTR_CHARS else text[:MAX_ATTR_CHARS] + "...[truncated]"
+
+
+def baggage(agent_id: str, agent_name: str, version: str = "2026-12", **extra: str) -> str:
+    """W3C baggage header value that names the calling agent on the gateway's spans.
+
+    The gateway records gen_ai.agent.id / .name / .version under those names in
+    record_attributes, and any other key as http.request.header.baggage.<key>.
+    Values are percent-encoded; the gateway decodes them.
+    """
+    entries = {"gen_ai.agent.id": agent_id, "gen_ai.agent.name": agent_name,
+               "gen_ai.agent.version": version, **extra}
+    return ",".join(f"{k}={quote(str(v), safe='')}" for k, v in entries.items())

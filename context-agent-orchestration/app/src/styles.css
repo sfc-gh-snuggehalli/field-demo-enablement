@@ -243,6 +243,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .so-table td.wrong { color: var(--danger); }
 .so-table td.right { color: var(--success); }
 .so-table td.fix { outline: 2px solid var(--accent); outline-offset: -2px; }
+.so-table td.designed { outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -2px; }
 .so-table tr.total td { background: var(--surface); cursor: default; }
 .agent-highlight { outline: 3px solid var(--accent) !important; outline-offset: 2px; box-shadow: 0 0 0 6px var(--accent-tint); transition: outline-color .2s; }
 .agent-pointer { position: fixed; z-index: 99; width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 25%, transparent); pointer-events: none; transition: left .45s ease, top .45s ease; transform: translate(-50%, -50%); }

@@ -126,6 +126,33 @@ with col_u:
     st.altair_chart(chart_user)
 
 # ---------------------------------------------------------------------------
+# By agent (W3C baggage: gen_ai.agent.name on each gateway span)
+# ---------------------------------------------------------------------------
+st.subheader("By agent")
+if "AGENT_NAME" in df and df["AGENT_NAME"].notna().any():
+    by_agent = (
+        df.assign(AGENT=df["AGENT_NAME"].fillna("(not sent)"),
+                  TOKENS=df["INPUT_TOKENS"].fillna(0) + df["OUTPUT_TOKENS"].fillna(0),
+                  ERROR=df["STATUS_CODE"] == "STATUS_CODE_ERROR")
+        .groupby("AGENT")
+        .agg(REQUESTS=("SPAN_ID", "count"), USERS=("USER_NAME", "nunique"),
+             TOKENS=("TOKENS", "sum"), ERRORS=("ERROR", "sum"),
+             P50_LATENCY=("DURATION_MS", "median"))
+        .sort_values("REQUESTS", ascending=False)
+        .reset_index()
+    )
+    st.dataframe(by_agent, hide_index=True, use_container_width=True,
+                 column_config={"P50_LATENCY": st.column_config.NumberColumn(format="%.0f ms"),
+                                "TOKENS": st.column_config.NumberColumn(format="%d")})
+    st.caption("Clients name themselves with a W3C `baggage` header (gen_ai.agent.id, gen_ai.agent.name, "
+               "gen_ai.agent.version). One user can run several agents, so this splits traffic the way "
+               "the platform team owns it, not just by who signed in.")
+else:
+    st.info("No agent names in this window. Clients add them with a W3C baggage header, e.g. "
+            "`baggage: gen_ai.agent.id=rep-copilot,gen_ai.agent.name=Rep%20Copilot`. "
+            "Run `./demo.sh traffic` to generate some.")
+
+# ---------------------------------------------------------------------------
 # Trace explorer
 # ---------------------------------------------------------------------------
 with st.expander("Trace explorer — recent traces"):

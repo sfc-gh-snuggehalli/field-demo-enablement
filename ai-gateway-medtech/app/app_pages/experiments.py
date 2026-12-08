@@ -150,7 +150,7 @@ def run_config(label: str, cfg: dict, prompts: pd.DataFrame, progress, offset: i
         traceparent, trace_id = new_traceparent()
         res = chat(f"{context}\n\nQuestion: {p.PROMPT}", cfg["model"],
                    system=cfg["system_prompt"], max_tokens=cfg["max_tokens"],
-                   traceparent=traceparent, conversation_id=run_id)
+                   traceparent=traceparent, conversation_id=run_id, agent="experiment")
         if res.status_code == 401:
             # Every later call would fail the same way, so drop this run and say why
             session.sql("DELETE FROM OPTIMIZATION_RUNS WHERE RUN_ID = ?", params=[run_id]).collect()

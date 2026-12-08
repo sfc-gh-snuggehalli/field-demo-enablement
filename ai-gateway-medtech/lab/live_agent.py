@@ -10,8 +10,8 @@ models, ChatOpenAI on /v1/chat/completions for the rest. It runs one of two rout
     gateway's Tools endpoint exactly as CoCo Desktop calls it: OAuth as your Snowflake
     user (tools_oauth.py), the Glean account you authorized in Tools, read-only tools.
 Every gateway call the agent makes in this turn carries the same W3C traceparent, so the
-whole turn is one trace_id in AGENT_TRACE_TABLE, in Snowsight (AI & ML > Cortex AI
-Gateway), and on the Trace Analyzer app's Trace explorer page.
+whole turn is one trace_id in AGENT_TRACE_TABLE, in Snowsight (AI Gateway > Observability),
+and on the Trace Analyzer app's Trace explorer page.
 
 The gateway records each Glean call itself ("MCP: Glean": client, user, tool, status),
 whoever the client is, but not the tool's input or output yet. On the glean route the
@@ -55,9 +55,13 @@ DATABASE, SCHEMA, MCP_SERVER = "CORTEX_GATEWAY_MEDTECH_LAB", "PUBLIC", "MEDTECH_
 
 # Tools server name in the gateway URL, the name the gateway records, and the tools the
 # agent may use. Tools exposes every Glean tool (including upload/share/memory writes);
-# a field agent only needs to search and read.
-GLEAN = {"slug": "glean", "name": "Glean", "tools": {"enterprise_search", "read_document"}}
+# a field agent only needs to search and read. Glean renamed enterprise_search to search
+# (seen 2026-12); either name is accepted.
+GLEAN = {"slug": "glean", "name": "Glean", "tools": {"search", "enterprise_search", "read_document"}}
 CLIENT_UA = "medtech-field-agent/1.0 (langchain)"
+# Names this agent on every gateway span (record_attributes:"gen_ai.agent.name"), so
+# Snowsight and the Trace Analyzer can break traffic down by agent, not just by user.
+AGENT_BAGGAGE = client_otel.baggage("medtech-field-agent", "Field Sales Assistant", team="field_sales")
 
 _GUARDRAILS = """Always cite specific numbers and the documents used. Stay within labeled indications
 and never claim clinical superiority over a competitor.
@@ -70,7 +74,7 @@ policy, call medtech_sales_agent with the user's question; it queries governed S
 data and documents and returns the answer."""
 
 _GLEAN_PROMPT = """For internal guidance, playbooks and documentation in the company knowledge base, use
-Glean: enterprise_search to find documents, then read_document on the most relevant one.
+Glean: search to find documents, then read_document on the most relevant one.
 Quote the document titles you used."""
 
 # The demo Glean tenant indexes internal content: only the vetted Glean prompts are
@@ -210,7 +214,7 @@ async def run(question: str, model: str = "openai-gpt-5.4", max_tokens: int = 40
     else:
         trace_id = uuid.uuid4().hex
         traceparent = f"00-{trace_id}-{uuid.uuid4().hex[:16]}-01"
-    headers = {"traceparent": traceparent}
+    headers = {"traceparent": traceparent, "baggage": AGENT_BAGGAGE}
     if conversation_id:
         headers["x-snowflake-ai-gateway-conversation-id"] = conversation_id
     out = {"trace_id": trace_id, "route": route, "model": model, "answer": None, "error": None,
@@ -306,7 +310,7 @@ async def _run(question, model, max_tokens, host, pat, headers, tracer, root, sp
         root.set_attribute("gen_ai.completion", client_otel.payload(out["answer"]))
         root.set_status(Status(StatusCode.OK))
     say(f"\n{out['llm_calls']} gateway calls in {out['elapsed_s']:.1f}s")
-    say("Find this turn in Snowsight: AI & ML > Cortex AI Gateway > Traces, search the trace_id,")
+    say("Find this turn in Snowsight: AI Gateway > Observability > Traces, search the trace_id,")
     say("or paste it into the Trace explorer page of the Trace Analyzer app.")
 
 

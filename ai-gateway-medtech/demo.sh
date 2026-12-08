@@ -6,7 +6,8 @@
 #                        then one live prompt as a smoke test
 #   ./demo.sh traffic    background gateway traffic from the commercial personas
 #   ./demo.sh burst      make the territory-planning batch agent run away until
-#                        its FIELD quota blocks it (HTTP 403)
+#                        its FIELD quota blocks it (HTTP 403); --budget-summary
+#                        only re-saves the agent's own MY_BUDGET_SUMMARY()
 #   ./demo.sh notebook   open the lab notebook in JupyterLab
 #   ./demo.sh app        run the Trace Analyzer locally (http://localhost:8501)
 #   ./demo.sh tools-login  sign in once (browser, OAuth) so the agent can call
@@ -62,7 +63,7 @@ cd "$HERE"
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33mWARNING:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,30p' "$HERE/demo.sh"; }
+usage() { sed -n '2,31p' "$HERE/demo.sh"; }
 
 # Prompt a person at a terminal; otherwise stop and name the flag that answers it.
 # Agent shells (Cortex Code sets COCO_AGENT) and CI can have a TTY nobody types in.

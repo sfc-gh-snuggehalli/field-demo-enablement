@@ -39,6 +39,8 @@ SELECT
     TRY_TO_NUMBER(RECORD_ATTRIBUTES:"gen_ai.usage.input_tokens"::STRING)  AS INPUT_TOKENS,
     TRY_TO_NUMBER(RECORD_ATTRIBUTES:"gen_ai.usage.output_tokens"::STRING) AS OUTPUT_TOKENS,
     COALESCE(RESOURCE_ATTRIBUTES:"snow.user.name", RESOURCE_ATTRIBUTES:"user")::STRING AS USER_NAME,
+    RECORD_ATTRIBUTES:"gen_ai.agent.name"::STRING                 AS AGENT_NAME,
+    RESOURCE_ATTRIBUTES:"snow.ai_gateway.payload_capture"::STRING  AS PAYLOAD_CAPTURE,
     RECORD_ATTRIBUTES:"gen_ai.system_instructions"                 AS SYSTEM_INSTRUCTIONS,
     RECORD_ATTRIBUTES:"gen_ai.input.messages"                      AS INPUT_MESSAGES,
     RECORD_ATTRIBUTES:"gen_ai.output.messages"                     AS OUTPUT_MESSAGES,

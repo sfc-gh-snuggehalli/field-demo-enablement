@@ -23,6 +23,7 @@ const DEFAULT_TARGETS: AgentTarget[] = [
   { id: "profile-p1", label: "Profile, thin routing (P1)", group: "Profile", name: "MERIDIAN_PROFILE", version: "P1_THIN", kind: "named" },
   { id: "mi-v4", label: "Merchant Intelligence V4", group: "Merchant Intelligence", name: "MERCHANT_INTELLIGENCE_AGENT", version: "V4_INSTRUCTIONS", kind: "named" },
   { id: "mi-v3", label: "Merchant Intelligence V3 (+ Cortex Sense)", group: "Merchant Intelligence", name: "MERCHANT_INTELLIGENCE_AGENT", version: "V3_SENSE", kind: "named" },
+  { id: "mi-v2", label: "Merchant Intelligence V2 (+ ontology)", group: "Merchant Intelligence", name: "MERCHANT_INTELLIGENCE_AGENT", version: "V2_ONTOLOGY", kind: "named" },
   { id: "mi-v1", label: "Merchant Intelligence V1 (governed SV)", group: "Merchant Intelligence", name: "MERCHANT_INTELLIGENCE_AGENT", version: "V1_GOVERNED_SV", kind: "named" },
   { id: "mi-v0", label: "Merchant Intelligence V0 (wide SV)", group: "Merchant Intelligence", name: "MERCHANT_INTELLIGENCE_AGENT", version: "V0_WIDE_SV", kind: "named" },
   { id: "mi-console", label: "Merchant Intelligence + console tools", group: "Embedded", name: "MERCHANT_INTELLIGENCE_AGENT", kind: "lite" },

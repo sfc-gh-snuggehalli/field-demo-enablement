@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -17,6 +18,8 @@ session = conn.session()
 SCHEMA = "CORTEX_GATEWAY_MEDTECH_LAB.PUBLIC"
 BUDGET = f"{SCHEMA}.GATEWAY_BUDGET"
 DENIAL_FILE = Path(__file__).resolve().parent.parent / "output" / "last_quota_denial.json"
+# The batch agent's own SNOWFLAKE.LOCAL.MY_BUDGET_SUMMARY(), saved by ./demo.sh burst
+SUMMARY_FILE = DENIAL_FILE.with_name("last_quota_summary.json")
 month_start = date.today().replace(day=1).isoformat()
 today = date.today().isoformat()
 
@@ -143,6 +146,21 @@ if DENIAL_FILE.exists():
                     f"captured {d['captured_at']}")
         st.code(d["body"], language="json")
 
+if SUMMARY_FILE.exists():
+    s = json.loads(SUMMARY_FILE.read_text())
+    with st.container(border=True):
+        st.markdown(f"**What the blocked user sees** - `{s['user']}` ran "
+                    "`SELECT * FROM TABLE(SNOWFLAKE.LOCAL.MY_BUDGET_SUMMARY())`, captured "
+                    f"{s['captured_at']}")
+        rows = pd.DataFrame(s["rows"])
+        if not rows.empty:
+            cols = [c for c in ("ID", "NAME", "CYCLE", "USAGE", "PER_USER_LIMIT", "PERCENT_CONSUMED", "STATUS",
+                                "END_TIME") if c in rows]
+            st.dataframe(rows[cols], hide_index=True, use_container_width=True)
+        st.caption("Any user can check their own limits, usage and block status, with no grants on the quota. "
+                   "STATUS can lag the block by a few minutes: refresh with "
+                   "`./demo.sh burst --budget-summary`. When quotas overlap, the lowest limit binds.")
+
 history = sql_df(
     "SELECT ACTION_AT, QUOTA_NAME, USER_NAME, CYCLE, ACTION, PER_USER_LIMIT, CREDITS, BLOCKED_UNTIL "
     "FROM SNOWFLAKE.ACCOUNT_USAGE.QUOTA_ACCESS_BLOCK_HISTORY "
@@ -154,7 +172,69 @@ if history is not None:
     else:
         st.dataframe(history, hide_index=True, use_container_width=True)
 
-with st.expander("Raise the limit (clears blocks in about 5-10 minutes)"):
+# ---------------------------------------------------------------------------
+# Adjust: per-user limit overrides (one user, one cycle, optional expiry)
+# ---------------------------------------------------------------------------
+st.subheader("Adjust: per-user overrides")
+if msg := st.session_state.pop("override_msg", None):
+    st.success(msg)
+if qfq:
+    overrides = sql_df(f"CALL {qfq}!LIST_USER_QUOTA_OVERRIDES()")
+    if overrides is not None and not overrides.empty:
+        st.dataframe(overrides, hide_index=True, use_container_width=True)
+    elif overrides is not None:
+        st.caption(f"No overrides on {quota}: every user in scope has the quota default.")
+
+    in_scope = sorted(users_in["USER_NAME"].dropna().astype(str)) if users_in is not None and "USER_NAME" in users_in else []
+    blocked = sorted(blocks["USER_NAME"].dropna().astype(str)) if blocks is not None and "USER_NAME" in blocks else []
+    choices = blocked + [u for u in in_scope if u not in blocked]
+    if choices:
+        c1, c2, c3 = st.columns([3, 1, 2])
+        who = c1.selectbox("User", choices, help="Blocked users are listed first")
+        cycle = c2.selectbox("Cycle", ["DAILY", "WEEKLY", "MONTHLY"])
+        new_limit = c3.number_input("Override limit (credits)", 1, 1_000_000, 15, step=1)
+        # expires_on must be later than the current UTC date (not the local one)
+        expires = (pd.Timestamp.now(tz="UTC").date() + pd.Timedelta(days=1)).isoformat()
+        override_sql = f"CALL {qfq}!SET_USER_QUOTA_OVERRIDE(['{who}'], '{cycle}', {int(new_limit)}, '{expires}');"
+        st.code(override_sql, language="sql")
+        b1, b2 = st.columns(2)
+        if b1.button(":material/tune: Set override", help=f"Expires at 00:00 UTC on {expires}"):
+            # The user array is passed as a literal (bind variables don't cover ARRAY
+            # arguments); the name comes from GET_USERS, and is checked as an identifier.
+            if not re.fullmatch(r"[A-Za-z0-9_$.]+", who):
+                st.error(f"Unexpected user name: {who}")
+            elif sql_df(override_sql.rstrip(";")) is not None:
+                # Rerun so the overrides list above reflects the change
+                st.session_state["override_msg"] = (
+                    f"{who} now has a {cycle.lower()} limit of {int(new_limit)} credits on {quota} "
+                    f"until {expires}. A block clears in about 5-10 minutes once the override is "
+                    "above the user's spend.")
+                st.rerun()
+        if b2.button(":material/restart_alt: Reset to default"):
+            if sql_df(f"CALL {qfq}!REMOVE_USER_QUOTA_OVERRIDE(?, ?)", params=[who, cycle]) is not None:
+                st.session_state["override_msg"] = f"Removed {who}'s {cycle.lower()} override on {quota}."
+                st.rerun()
+    st.caption("An override changes one user's limit inside this quota: the tier, its scope and its "
+               "enforcement stay the same, and other quotas covering the user still apply.")
+
+# ---------------------------------------------------------------------------
+# Scope: who the quota covers
+# ---------------------------------------------------------------------------
+with st.expander(f"Scope of {quota or 'the quota'} (GET_QUOTA_SCOPE_V2)"):
+    scope = sql_df(f"CALL {qfq}!GET_QUOTA_SCOPE_V2()") if qfq else None
+    if scope is not None and not scope.empty:
+        try:
+            st.json(json.loads(scope.iloc[0, 0]), expanded=False)
+        except (TypeError, ValueError):
+            st.code(str(scope.iloc[0, 0]))
+    st.markdown("This lab scopes each tier by a `QUOTA_TIER` user tag. A quota can also be scoped by "
+                "role, and exclude a role:")
+    st.code(f"""CALL {qfq or SCHEMA + '.<quota>'}!SET_QUOTA_USER_SCOPE({{
+  'applies_to': {{'type': 'GROUP_OF_USERS', 'operator': 'UNION', 'roles': ['GATEWAY_MEDTECH_FIELD_RL']}},
+  'excluded_by': {{'roles': ['GATEWAY_MEDTECH_PLATFORM_RL']}}
+}});""", language="sql")
+
+with st.expander("Raise the limit for the whole tier (clears blocks in about 5-10 minutes)"):
     st.code(f"CALL {qfq or SCHEMA + '.<quota>'}!SET_PER_USER_LIMIT(<credits>, 'DAILY');", language="sql")
-    st.caption("One limit applies to every user in a quota. For a different tier, tag the user into "
-               "another quota (INTERSECTION on a QUOTA_TIER tag).")
+    st.caption("One default limit applies to every user in a quota. Prefer an override for one user; "
+               "for a different tier, tag the user into another quota (INTERSECTION on a QUOTA_TIER tag).")

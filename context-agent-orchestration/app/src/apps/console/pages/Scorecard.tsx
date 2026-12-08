@@ -18,6 +18,9 @@ interface Row {
 const ORDER = ["single_domain", "across_domains", "ambiguous", "follow_up", "out_of_scope", "restricted_access", "incomplete_result"];
 const rank = (c: string) => (ORDER.indexOf(c) === -1 ? 99 : ORDER.indexOf(c));
 const tone = (v: number) => (v >= 0.9 ? "ok" : v >= 0.7 ? "warn" : "bad");
+// Usage metrics are raw counts, not 0-1 judge scores, so they get a neutral badge rather than a pass/fail colour.
+const USAGE = new Set(["input_tokens", "latency_s"]);
+const badgeTone = (metric: string, v: number) => (USAGE.has(metric) ? "" : tone(v));
 
 // Versions Ask live can run (server/livePaths.ts LIVE_TARGETS), with a question that separates them.
 const LIVE = ["V0_WIDE_SV", "V1_GOVERNED_SV", "V2_ONTOLOGY", "V3_SENSE", "V4_INSTRUCTIONS", "P1_THIN", "P2_EXPLICIT"];
@@ -148,12 +151,16 @@ function FailureModeTable({ metric }: { metric: string }) {
     return s.length ? s.reduce((a, b) => a + b, 0) / s.length : undefined;
   };
   const source = data.find((r) => r.source)?.source;
+  // Usage metrics have no pass mark, so there is no Fixed at; the box falls back to the designed layer.
+  const usage = USAGE.has(metric);
   return (
     <div className="so-panel" data-testid="failure-mode-table">
       <h3>Which layer fixes which failure</h3>
       <p className="small muted">
         Each question is built to trip one failure mode, with a plausible wrong answer sitting in the data. Read a row left to
-        right: the outlined cell is the layer designed to fix it, and <em>Fixed at</em> is the first version that reached {PASS} on {metric}.
+        right: {usage
+          ? <>the outlined cell is the layer designed to fix it. {metric} has no pass mark, so <em>Fixed at</em> is blank.</>
+          : <>the solid box is <em>Fixed at</em>, the first version that reached {PASS} on {metric}, and the dashed box is the layer designed to fix it.</>}
         {source ? ` Source: ${source === "live" ? "latest live eval run" : "snapshot"}.` : ""}
       </p>
       <table className="so-table">
@@ -167,7 +174,10 @@ function FailureModeTable({ metric }: { metric: string }) {
         <tbody>
           {ids.map((q) => {
             const c = data.find((r) => r.question_id === q)!;
-            const fixedAt = versions.find(([v]) => (score(q, v) ?? 0) >= PASS);
+            const fixedAt = usage ? undefined : versions.find(([v]) => (score(q, v) ?? 0) >= PASS);
+            const box = (v: string) => (usage
+              ? (v === c.fix_version ? " fix" : "")
+              : v === fixedAt?.[0] ? " fix" : v === c.fix_version ? " designed" : "");
             return (
               <tr key={q} data-testid={`failure-row-${q}`}
                 onClick={() => shareContext({ type: "eval", id: `context/${q}`, summary: `${q} ${c.label} (${c.failure_mode}): designed fix ${c.fix_layer}; ${versions.map(([v]) => `${v} ${score(q, v) ?? "n/a"}`).join(", ")}` })}>
@@ -180,12 +190,13 @@ function FailureModeTable({ metric }: { metric: string }) {
                 {versions.map(([v]) => {
                   const s = score(q, v);
                   return (
-                    <td key={v} className={`num${v === c.fix_version ? " fix" : ""}`}>
-                      {s === undefined ? "—" : <span className={`badge ${tone(s)}`}>{num(s, 2)}</span>}
+                    <td key={v} className={`num${box(v)}`}
+                      title={[v === fixedAt?.[0] && "Fixed at", v === c.fix_version && "Designed fix"].filter(Boolean).join(" · ") || undefined}>
+                      {s === undefined ? "—" : <span className={`badge ${badgeTone(metric, s)}`}>{num(s, 2)}</span>}
                     </td>
                   );
                 })}
-                <td className="small">{fixedAt ? fixedAt[1] : <span className="muted">not yet</span>}</td>
+                <td className="small">{usage ? <span className="muted">—</span> : fixedAt ? fixedAt[1] : <span className="muted">not yet</span>}</td>
               </tr>
             );
           })}
@@ -243,7 +254,7 @@ export function ScorecardPage() {
                     <td>{c.replace(/_/g, " ")}</td>
                     {variants.map((v) => {
                       const r = cell(c, v);
-                      return <td key={v} className="num">{r ? <span className={`badge ${tone(Number(r.score))}`} title={`n=${r.n} · ${r.run_at}`}>{num(r.score, 2)}</span> : "—"}</td>;
+                      return <td key={v} className="num">{r ? <span className={`badge ${badgeTone(m, Number(r.score))}`} title={`n=${r.n} · ${r.run_at}`}>{num(r.score, 2)}</span> : "—"}</td>;
                     })}
                   </tr>
                 ))}

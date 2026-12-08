@@ -16,16 +16,35 @@ import os
 import time
 import uuid
 from dataclasses import dataclass
+from urllib.parse import quote
 
 import requests
 import streamlit as st
 
 TOKEN_PATH = "/snowflake/session/token"
+# Newer Claude models reject `temperature` (HTTP 400 "temperature is deprecated for this
+# model", verified through the gateway 2026-12); send it only to the others.
+NO_TEMPERATURE = ("claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5")
 
 
 def new_traceparent() -> tuple[str, str]:
     trace_id = uuid.uuid4().hex
     return f"00-{trace_id}-{uuid.uuid4().hex[:16]}-01", trace_id
+
+
+# Agents this app calls the gateway as, sent as W3C baggage: the gateway records
+# gen_ai.agent.id / .name / .version on each span. key -> (agent id, agent name)
+AGENTS = {
+    "live": ("trace-analyzer-live", "Trace Analyzer: live prompt"),
+    "experiment": ("trace-analyzer-experiment", "Trace Analyzer: experiment replay"),
+    "optimizer": ("trace-analyzer-optimizer", "Trace Analyzer: optimizer"),
+}
+
+
+def baggage(agent: str) -> str:
+    agent_id, name = AGENTS[agent]
+    return ",".join(f"{k}={quote(v, safe='')}" for k, v in (
+        ("gen_ai.agent.id", agent_id), ("gen_ai.agent.name", name), ("gen_ai.agent.version", "2026-12")))
 
 
 def _host() -> str:
@@ -106,6 +125,7 @@ def chat(
     traceparent: str | None = None,
     conversation_id: str | None = None,
     json_mode: bool = False,
+    agent: str | None = None,
 ) -> GatewayResult:
     """One inference call through the gateway (Claude -> /v1/messages, others -> /v1/chat/completions)."""
     if traceparent is None:
@@ -117,14 +137,18 @@ def chat(
     headers.update({"Content-Type": "application/json", "traceparent": traceparent})
     if conversation_id:
         headers["x-snowflake-ai-gateway-conversation-id"] = conversation_id
+    if agent:
+        headers["baggage"] = baggage(agent)
 
     base = f"https://{_host()}/api/v2/aigateways/SNOWFLAKE/v1"
     is_claude = model.startswith("claude")
     if is_claude:
         # Claude models are served only on the Anthropic-compatible Messages API
         url = f"{base}/messages"
-        body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
+        body = {"model": model, "max_tokens": max_tokens,
                 "messages": [{"role": "user", "content": prompt}]}
+        if model not in NO_TEMPERATURE:
+            body["temperature"] = temperature
         if system:
             body["system"] = system
     else:

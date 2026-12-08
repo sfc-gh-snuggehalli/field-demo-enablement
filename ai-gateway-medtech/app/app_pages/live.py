@@ -8,7 +8,7 @@ from trace_queries import load_trace, span_waterfall
 st.header("Live prompt")
 st.caption(
     "Send a prompt through the Cortex AI Gateway, then watch its trace land in "
-    "AGENT_TRACE_TABLE. Open AI & ML > Cortex AI Gateway in Snowsight and search "
+    "AGENT_TRACE_TABLE. Open AI Gateway > Observability in Snowsight and search "
     "the same trace_id to see it there too."
 )
 
@@ -26,8 +26,9 @@ if mode != "Single model call":
     render(conn)
     st.stop()
 
-MODELS = ["openai-gpt-5.4", "openai-gpt-5.4-mini", "openai-gpt-5-mini", "openai-gpt-5-nano",
-          "claude-haiku-4-5", "claude-sonnet-4-5", "kimi-k3", "deepseek-v4-flash", "not-a-real-model"]
+MODELS = ["openai-gpt-5.4", "openai-gpt-5.4-mini", "openai-gpt-5.4-nano", "openai-gpt-5-mini",
+          "openai-gpt-5-nano", "claude-haiku-4-5", "claude-sonnet-4-5", "claude-haiku-5-5",
+          "claude-sonnet-5-5", "kimi-k3", "deepseek-v4-flash", "not-a-real-model"]
 
 with st.form("live_prompt"):
     prompt = st.text_area(
@@ -46,7 +47,7 @@ with st.form("live_prompt"):
 if submitted:
     with st.spinner("Calling gateway..."):
         res = chat(prompt, model, system=system or None,
-                   max_tokens=int(max_tokens), temperature=temperature)
+                   max_tokens=int(max_tokens), temperature=temperature, agent="live")
     st.session_state["live_last"] = res
 
 res = st.session_state.get("live_last")
