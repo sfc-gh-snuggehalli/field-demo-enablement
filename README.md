@@ -43,6 +43,7 @@ module: run `./setup.sh`, then `cd app && npm run dev`.
 | Multi-Agent Orchestration over MCP: One Governed Front Door for Any AI Client | SEs, architects & AI platform teams | Presentation + Hands-on Lab + App | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/multi-agent-mcp/presentations/multi-agent-mcp.html) |
 | Call-Transcript Topics to Churn, Where the Data Already Lives | ML engineers, data scientists & data engineers | Presentation + Hands-on Lab | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/transcript-churn-ml/presentations/transcript-churn-ml.html) |
 | Context Engineering and Agent Orchestration | Data & analytics leaders, analytics engineers, AI platform teams | Presentation + Hands-on Lab + App | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/context-agent-orchestration/presentations/context-agent-orchestration.html) |
+| Document Triage with Snowflake Decision: Read Free, Decide Cheap, Parse Only What Matters | Data & AI engineers, document-processing architects & SEs sizing large document runs | Presentation + Hands-on Lab | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/document-triage-decision/presentations/document-triage-decision.html) |
 <!-- MODULE_TABLE_END -->
 
 ---
@@ -311,6 +312,23 @@ First, give agents the meaning behind the data: a governed semantic view, Busine
 | `app/` | Meridian Assist: Agent SDK app (local and Snowflake App Runtime) |
 | `lab/cleanup.sql` | Tear everything down to start fresh |
 
+### Document Triage with Snowflake Decision
+
+**Location:** `document-triage-decision/`
+
+A lender needs about a dozen fields from about 5M pages of legacy loan packets, and LAYOUT on every page costs about $37K before extraction. Read the free text layer, OCR only the scanned pages, triage every page with `snowflake-decision`, select the field pages in SQL, and run LAYOUT plus a small model only there. Measured against LAYOUT on every page on a synthetic corpus with an answer key: 100% field-page recall, 17.5% of pages parsed, estimates that match `ACCOUNT_USAGE` billing, and a 5M-page projection of about $4.9K vs about $45K.
+
+| File | Description |
+|------|-------------|
+| `presentations/document-triage-decision.html` | Slide deck (15 slides) |
+| `presentations/document-triage-decision-speaker-notes.md` | Speaker notes |
+| `demo_script.md` | 25-minute run of show |
+| `demo.sh`, `pyproject.toml`, `uv.lock` | Setup, headless build, notebook, billing reconcile and teardown |
+| `lab/setup.sql` | Synthetic loan packets generated in Snowflake, answer key, text-layer UDTF, rate card, field map |
+| `lab/document-triage-decision-lab.ipynb` | Decision route, AGENTIC escalation of the review queue, LAYOUT-every-page baseline, table bake-off (text, LAYOUT, AGENTIC, AI_EXTRACT), scorecard, 5M-page cost projection; a CHECK per section |
+| `lab/reconcile.sql` | Estimated vs billed credits per step |
+| `lab/cleanup.sql` | Tear everything down to start fresh |
+
 <!-- MODULE_SECTIONS_END -->
 
 ---
@@ -517,6 +535,17 @@ field-demo-enablement/
 │   │   ├── agents/specs/, evals/, sense/, routing_skill/, prompts/
 │   │   └── deploy_agents.py, ontology.py, run_evals.py, persona_eval.py, ask.py, host_sim.py
 │   └── app/                     # Meridian Assist: Agent SDK app + app-runtime/ (Next.js for App Runtime)
+├── document-triage-decision/    # Read free, decide cheap (snowflake-decision), parse only the field pages
+│   ├── README.md
+│   ├── demo_script.md
+│   ├── demo.sh
+│   ├── pyproject.toml, uv.lock
+│   ├── presentations/
+│   │   ├── document-triage-decision.html
+│   │   └── document-triage-decision-speaker-notes.md
+│   └── lab/
+│       ├── document-triage-decision-lab.ipynb
+│       └── setup.sql, reconcile.sql, cleanup.sql
 <!-- REPO_TREE_END -->
 ```
 

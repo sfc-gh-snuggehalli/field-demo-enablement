@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document Triage with Snowflake Decision</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    :root {
+      --bg: #0F1B2D;
+      --sidebar-bg: #1B2A4A;
+      --primary: #29B5E8;
+      --accent: #7C3AED;
+      --text: #E2E8F0;
+      --text-muted: #94A3B8;
+      --card-bg: #162236;
+      --border: #2D4A6F;
+      --green: #10B981;
+      --orange: #F59E0B;
+      --red: #EF4444;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      z-index: 1000;
+      transition: width 0.1s;
+    }
+
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 260px;
+      height: 100vh;
+      background: var(--sidebar-bg);
+      padding: 2rem 1.5rem;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+      z-index: 100;
+    }
+
+    .sidebar h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 1.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .sidebar a {
+      display: block;
+      color: var(--text-muted);
+      text-decoration: none;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 0.25rem;
+      transition: all 0.2s;
+    }
+
+    .sidebar a:hover,
+    .sidebar a.active {
+      color: var(--text);
+      background: rgba(41, 181, 232, 0.1);
+    }
+
+    .sidebar a.active {
+      border-left: 3px solid var(--primary);
+      padding-left: calc(0.75rem - 3px);
+    }
+
+    .main {
+      margin-left: 260px;
+      padding: 0;
+    }
+
+    .slide {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 4rem 3rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .slide h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .slide h2 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+    }
+
+    .slide h3 {
+      font-size: 1.25rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .slide p {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      max-width: 700px;
+      text-align: center;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .stat-card .label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .card h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+
+    .card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      text-align: left;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 2rem 0;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: var(--card-bg);
+      color: var(--primary);
+      font-weight: 600;
+      padding: 0.75rem 1rem;
+      text-align: left;
+      border-bottom: 2px solid var(--border);
+    }
+
+    td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    tr:hover td {
+      background: rgba(41, 181, 232, 0.05);
+    }
+
+    .highlight-box {
+      background: rgba(41, 181, 232, 0.1);
+      border: 1px solid var(--primary);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .context-box {
+      background: rgba(124, 58, 237, 0.1);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .warning-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid var(--orange);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: var(--green); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-orange { background: rgba(245, 158, 11, 0.15); color: var(--orange); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: var(--red); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-blue { background: rgba(41, 181, 232, 0.15); color: var(--primary); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-purple { background: rgba(124, 58, 237, 0.15); color: var(--accent); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+
+    .slide ul {
+      list-style: none;
+      width: 100%;
+      max-width: 700px;
+    }
+
+    .slide ul li {
+      padding: 0.75rem 0;
+      padding-left: 1.5rem;
+      position: relative;
+      color: var(--text);
+      font-size: 1.05rem;
+    }
+
+    .slide ul li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    code {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.2rem 0.5rem;
+      font-size: 0.85rem;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      color: var(--primary);
+    }
+
+    pre {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      overflow-x: auto;
+      width: 100%;
+      margin: 1.5rem 0;
+      font-size: 0.85rem;
+      line-height: 1.7;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      color: var(--text);
+    }
+
+    pre .keyword { color: var(--accent); font-weight: 500; }
+    pre .string { color: var(--green); }
+    pre .comment { color: var(--text-muted); font-style: italic; }
+    pre .function { color: var(--primary); }
+
+    .flow-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin: 2rem 0;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .flow-step {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.5rem;
+      text-align: center;
+      min-width: 140px;
+    }
+
+    .flow-step.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 20px rgba(41, 181, 232, 0.2);
+    }
+
+    .flow-step .step-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .flow-step .step-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 0.25rem;
+    }
+
+    .flow-arrow {
+      color: var(--primary);
+      font-size: 1.5rem;
+      font-weight: 300;
+    }
+
+    /* Layered architecture diagram: vertical levels of nodes joined by arrows.
+       Use for system architecture (who talks to whom); use .flow-diagram for linear pipelines. */
+    .arch-diagram {
+      width: 100%;
+      max-width: 800px;
+      margin: 2rem auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .arch-diagram .level {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .arch-diagram .node {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1.25rem;
+      text-align: center;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    .arch-diagram .node-primary {
+      border-color: var(--primary);
+      box-shadow: 0 0 12px rgba(41, 181, 232, 0.2);
+    }
+
+    .arch-diagram .node-accent {
+      border-color: var(--accent);
+    }
+
+    .arch-diagram .arrow {
+      color: var(--text-muted);
+      font-size: 1.2rem;
+      margin: 0.5rem 0;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .anim-fade {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .anim-fade.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; }
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .slide { padding: 2rem 1.5rem; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .github-link {
+      position: fixed;
+      top: 1rem;
+      right: 1.5rem;
+      z-index: 1000;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      transition: all 0.2s;
+    }
+    .github-link:hover {
+      color: var(--text);
+      border-color: var(--primary);
+    }
+    .github-link svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+  </style>
+</head>
+<body>
+  <a href="https://github.com/sfc-gh-snuggehalli/field-demo-enablement/tree/main/document-triage-decision" class="github-link" target="_blank">
+    <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    GitHub
+  </a>
+  <div class="progress-bar"></div>
+
+  <nav class="sidebar">
+    <h2>Document Triage</h2>
+    <!-- NAV_LINKS_START -->
+    <a href="#hero">Overview</a>
+    <a href="#problem">The Problem</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#read-free">Read Free</a>
+    <a href="#ocr">OCR Only Scanned</a>
+    <a href="#decide">Decide Cheap</a>
+    <a href="#confidence">Confidence Routing</a>
+    <a href="#select">Select in SQL</a>
+    <a href="#extract">Parse What Matters</a>
+    <a href="#agentic">Where AGENTIC Fits</a>
+    <a href="#trust">Trust and Review</a>
+    <a href="#accuracy">Measured Accuracy</a>
+    <a href="#cost">Cost at 5M Pages</a>
+    <a href="#levers">Cost Levers and Gates</a>
+    <a href="#closing">Next Steps</a>
+    <!-- NAV_LINKS_END -->
+  </nav>
+
+  <main class="main">
+
+    <!-- SLIDES_START -->
+
+    <section class="slide" id="hero">
+      <h1>Document Triage with Snowflake Decision</h1>
+      <p>Read free, decide cheap, parse only what matters</p>
+      <div class="stat-grid anim-fade" style="margin-top: 2rem;">
+        <div class="stat-card"><div class="value">9.3x</div><div class="label">Cheaper than LAYOUT on every page (5M-page projection)</div></div>
+        <div class="stat-card"><div class="value">100%</div><div class="label">Field-page recall</div></div>
+        <div class="stat-card"><div class="value">97.7-100%</div><div class="label">Field accuracy across five builds (latest 100%)</div></div>
+        <div class="stat-card"><div class="value">17.5%</div><div class="label">Pages parsed with LAYOUT</div></div>
+      </div>
+    </section>
+
+    <section class="slide" id="problem">
+      <h2>The Problem</h2>
+      <h3>A lender needs about a dozen fields from about 8,000 legacy mortgage and home equity loan packets. About 5M pages, digital and scanned, for a one-time regulatory extract.</h3>
+      <div class="card-grid anim-fade">
+        <div class="card" style="border-color: var(--red)"><h4>LAYOUT on every page</h4><p>About $37K at 5M pages, before a single field is extracted.</p></div>
+        <div class="card" style="border-color: var(--orange)"><h4>OCR loses tables</h4><p>Cheaper per page, but tables flatten. Cash to close and appraised value sit in tables.</p></div>
+        <div class="card" style="border-color: var(--orange)"><h4>Classifying every page</h4><p>AI_CLASSIFY on all 5M pages is a hidden cost of about $8.4K, just to learn what each page is.</p></div>
+        <div class="card"><h4>Few pages hold fields</h4><p>The fields sit on a handful of pages per packet. Planning share for a real packet: 2% to 6% of pages.</p></div>
+      </div>
+      <div class="warning-box anim-fade"><strong>The pattern to break:</strong> every page pays for the most expensive reader, though most pages hold nothing the extract needs.</div>
+    </section>
+
+    <section class="slide" id="architecture">
+      <h2>Architecture</h2>
+      <h3>Cheap readers on every page, expensive readers only where the fields are</h3>
+      <div class="arch-diagram anim-fade">
+        <div class="level">
+          <div class="node">Loan packets on a stage</div>
+          <div class="node">Page log</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-accent">Text layer: RAW.PAGE_TEXT UDTF (pypdf)</div>
+          <div class="node node-accent">OCR on scanned pages only</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-accent">snowflake-decision triage</div>
+          <div class="node">AI_CLASSIFY fallback under 0.6 confidence</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-accent">SQL select: form anchors, boundaries, field map</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-accent">LAYOUT on selected pages</div>
+          <div class="node node-accent">Small-model extraction (ministral-3-8b)</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node">Validation rules + review queue</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-primary"><strong>One row per loan</strong></div>
+        </div>
+      </div>
+      <div class="context-box anim-fade">
+        <strong>Pattern:</strong> read every page for free, type every page cheaply, then spend LAYOUT and extraction only on the pages that hold fields. Every step runs in SQL under its own query id, so its cost reconciles with what Snowflake billed.
+      </div>
+    </section>
+
+    <section class="slide" id="read-free">
+      <h2>Read Free</h2>
+      <h3>Digital pages already carry a text layer. Reading it costs warehouse time, not AI credits.</h3>
+      <pre class="anim-fade"><span class="comment">-- Python UDTF (pypdf): one row per page, with its text and character count</span>
+<span class="keyword">SELECT</span> p.packet_id, t.page_idx, t.chars, t.text
+<span class="keyword">FROM</span> RAW.PACKETS p,
+     <span class="keyword">TABLE</span>(<span class="function">RAW.PAGE_TEXT</span>(<span class="function">BUILD_SCOPED_FILE_URL</span>(@RAW.PACKETS_STAGE, p.relative_path))) t</pre>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>681 pages in about 5 s</h4><p>X-Small warehouse, no AI credits.</p></div>
+        <div class="card"><h4>100% scanned detection</h4><p>Under 40 characters of text means the page is an image.</p></div>
+        <div class="card"><h4>259 pages need OCR</h4><p>38% of the corpus, including 13 rotated pages.</p></div>
+      </div>
+      <div class="highlight-box anim-fade"><strong>Finding a scanned page is a character count, not an AI call.</strong></div>
+    </section>
+
+    <section class="slide" id="ocr">
+      <h2>OCR Only the Scanned Pages</h2>
+      <h3>FL_FILTER_PAGES passes page ranges of the original PDF. No split, and only those pages are billed.</h3>
+      <pre class="anim-fade"><span class="comment">-- one call per packet, only its scanned page ranges</span>
+<span class="keyword">SELECT</span> r.packet_id,
+       <span class="function">AI_PARSE_DOCUMENT</span>(
+         <span class="function">FL_FILTER_PAGES</span>(<span class="function">TO_FILE</span>(<span class="string">'@RAW.PACKETS_STAGE'</span>, p.relative_path), r.page_ranges),
+         {<span class="string">'mode'</span>: <span class="string">'OCR'</span>, <span class="string">'page_split'</span>: <span class="keyword">TRUE</span>}) <span class="keyword">AS</span> doc
+<span class="keyword">FROM</span> ranges r <span class="keyword">JOIN</span> RAW.PACKETS p <span class="keyword">USING</span> (packet_id)</pre>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>259 pages billed</h4><p>metadata.processedPageCount equals the scanned pages, exactly.</p></div>
+        <div class="card"><h4>0.176 AI credits</h4><p>OCR at 0.68 AI credits per 1,000 pages.</p></div>
+        <div class="card"><h4>Words are enough here</h4><p>This pass only tells what each page is. Tables are read later, on the few pages that need them.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="decide">
+      <h2>Decide Cheap with snowflake-decision</h2>
+      <h3>One call per page, five typed questions, probabilities and confidence back. Preview.</h3>
+      <pre class="anim-fade"><span class="comment">-- state: start and end of the previous page + this page</span>
+<span class="keyword">SELECT</span> packet_id, page_idx,
+       <span class="function">AI_COMPLETE</span>(
+         model        =&gt; <span class="string">'snowflake-decision'</span>,
+         prompt       =&gt; <span class="function">TO_JSON</span>({<span class="string">'state'</span>: state, <span class="string">'questions'</span>: {
+           <span class="string">'doc_type'</span>:           {<span class="string">'type'</span>: <span class="string">'choice'</span>, ...},  <span class="comment">-- 9 options</span>
+           <span class="string">'starts_document'</span>:    {<span class="string">'type'</span>: <span class="string">'noul'</span>, ...},
+           <span class="string">'continues_previous'</span>: {<span class="string">'type'</span>: <span class="string">'noul'</span>, ...},
+           <span class="string">'has_tables'</span>:         {<span class="string">'type'</span>: <span class="string">'noul'</span>, ...},
+           <span class="string">'text_quality'</span>:       {<span class="string">'type'</span>: <span class="string">'score'</span>, ...}  <span class="comment">-- 3 levels</span>
+         }}),
+         show_details =&gt; <span class="keyword">TRUE</span>) <span class="keyword">AS</span> d
+<span class="keyword">FROM</span> s</pre>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>95.7% doc_type</h4><p>Document type, 9 options, on its own.</p></div>
+        <div class="card"><h4>97.4% starts_document</h4><p>Boundaries where no form anchor exists.</p></div>
+        <div class="card"><h4>90.6% has_tables</h4><p>Marks pages that need LAYOUT.</p></div>
+      </div>
+      <div class="highlight-box anim-fade"><strong>Billed per question:</strong> input tokens only, 0.021 AI credits per 1M, and the state is read once per question. One page: 223, 446, 891 tokens for 1, 2, 4 questions. Here: 1,944 tokens per page, 0.0278 AI credits for 681 pages. Question count and state length are the levers.</div>
+    </section>
+
+    <section class="slide" id="confidence">
+      <h2>Route on Confidence</h2>
+      <h3>Calibrate on labelled pages, then send the uncertain ones to a fallback</h3>
+      <table class="anim-fade">
+        <thead><tr><th>Confidence band</th><th>doc_type accuracy</th><th>Route</th></tr></thead>
+        <tbody>
+          <tr><td>0.9-1.0</td><td>About 100%</td><td><span class="badge-green">Keep</span></td></tr>
+          <tr><td>0.75-0.9</td><td>About 98%</td><td><span class="badge-green">Keep</span></td></tr>
+          <tr><td>0.6-0.75</td><td>About 85% to 88%</td><td><span class="badge-orange">Keep, a pilot may raise the cutoff</span></td></tr>
+          <tr><td>Under 0.6</td><td>About 71% to 73%</td><td><span class="badge-blue">AI_CLASSIFY fallback</span></td></tr>
+        </tbody>
+      </table>
+      <div class="two-col anim-fade">
+        <div class="card"><h4>Fallback on 7.6% of pages</h4><p>52 pages under 0.6 go to AI_CLASSIFY. doc_type accuracy goes from 95.7% to 97.5%.</p></div>
+        <div class="card"><h4>AI_CLASSIFY on every page</h4><p>99.7% accurate, at about 8x the triage cost.</p></div>
+      </div>
+      <div class="context-box anim-fade"><strong>The cutoff is a business choice.</strong> The table shows what each band buys. A pilot on real packets sets it.</div>
+    </section>
+
+    <section class="slide" id="select">
+      <h2>Select the Pages in SQL</h2>
+      <h3>No AI call here: anchors, boundaries and a field map</h3>
+      <div class="flow-diagram anim-fade">
+        <div class="flow-step active"><div class="step-label">Step 1</div><div class="step-title">Form anchors first</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">Step 2</div><div class="step-title">Decision fills gaps</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">Step 3</div><div class="step-title">Instance type</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step active"><div class="step-label">Step 4</div><div class="step-title">Field map</div></div>
+      </div>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>How it works</h4><p>"Page 1 of 5" anchors start documents. Decision fills the gaps (starts_document or a type change). The instance type is its most common page type. EVAL.FIELD_MAP maps (doc_type, page_in_doc) to fields.</p></div>
+        <div class="card"><h4>119 of 681 pages</h4><p>17.5% selected, 100% recall: 81 of 81 field pages.</p></div>
+        <div class="card"><h4>Short synthetic packets</h4><p>About 57 pages each, so the field-page share (about 12%) is higher than in a real packet of about 600 pages. Planning share: 2% to 6%.</p></div>
+      </div>
+      <div class="highlight-box anim-fade"><strong>Recall before precision.</strong> A missed page is a missing field. An extra page costs a little more LAYOUT. Selection keeps every instance of a target document, and governing rules choose after extraction.</div>
+    </section>
+
+    <section class="slide" id="extract">
+      <h2>Parse Only What Matters</h2>
+      <div class="two-col anim-fade">
+        <div class="card"><h4>LAYOUT on the selected pages</h4><p>FL_FILTER_PAGES, one call per packet: 119 pages, 0.436 AI credits. Tables stay as Markdown.</p></div>
+        <div class="card"><h4>Small-model extraction</h4><p>ministral-3-8b with a typed JSON response format per document type: 67 calls, about 37.6K tokens, 0.0034 AI credits.</p></div>
+      </div>
+      <div class="context-box anim-fade"><strong>Governing version:</strong> among instances with values, the earliest loan application, the latest closing disclosure, the last instance otherwise. Requested amount comes from the initial application. Cash to close comes from the Final column of the final closing disclosure.</div>
+      <table class="anim-fade">
+        <thead><tr><th>Bake-off on the table pages</th><th>Latest build, 23 pages</th><th>Across builds</th></tr></thead>
+        <tbody>
+          <tr><td>AI_EXTRACT on the page</td><td><span class="badge-green">100%</span></td><td>100%</td></tr>
+          <tr><td>AGENTIC + small model</td><td><span class="badge-orange">96%</span></td><td>96% to 100% (two builds)</td></tr>
+          <tr><td>LAYOUT + small model</td><td><span class="badge-orange">96%</span></td><td>96% to 100%</td></tr>
+          <tr><td>Text only + small model</td><td><span class="badge-red">91%</span></td><td>91% to 96%</td></tr>
+        </tbody>
+      </table>
+      <p class="anim-fade">Misses seen across builds: OCR read $207,271.16 as $207.271.16, and a header-less row made the small model pick the Loan Estimate column instead of Final.</p>
+    </section>
+
+    <section class="slide" id="agentic">
+      <h2>Where AGENTIC Fits</h2>
+      <h3>AI_PARSE_DOCUMENT AGENTIC mode, Preview: 8.18 AI credits per 1,000 pages, about 2.2x LAYOUT (3.66)</h3>
+      <div class="two-col anim-fade">
+        <div class="card"><h4>What it adds</h4><p>Text and layout, plus a result for each visual element: image type, summary and details.</p></div>
+        <div class="card"><h4>What it does not replace</h4><p>It takes no field list and no response format. Triage, selection and extraction still run.</p></div>
+      </div>
+      <table class="anim-fade">
+        <thead><tr><th>Use of AGENTIC</th><th>Measured here</th><th>5M pages, mid (USD)</th></tr></thead>
+        <tbody>
+          <tr><td>Every page, with AI_CLASSIFY</td><td>Not run, rate card only</td><td><span class="badge-red">About $90,475</span> (parse alone $81,800)</td></tr>
+          <tr><td>Instead of LAYOUT on the selected pages</td><td>96% on 23 table pages in the latest build, the same as LAYOUT (96% to 100% over two builds). Page text identical to LAYOUT on 91% of them. 0 visual elements.</td><td>$6,687</td></tr>
+          <tr><td>Escalation of the review queue</td><td>24 pages of 2 queued packets for 0.196 AI credits. 1 cleared correctly, 1 left for a person.</td><td><span class="badge-green">$5,541</span></td></tr>
+        </tbody>
+      </table>
+      <p class="anim-fade">A single-page probe of a scanned table returned the same Markdown as LAYOUT, with an empty images array.</p>
+      <div class="highlight-box anim-fade"><strong>On these packets (forms, tables, scanned text) AGENTIC reads what LAYOUT reads.</strong> Its value is on pages whose meaning sits in visuals (stamps, charts, diagrams, photos), which a pilot on real packets has to show. If it does, the escalation tier is the cheap place to use it. On every page it costs about 18.5x the Decision route and still needs triage and extraction.</div>
+    </section>
+
+    <section class="slide" id="trust">
+      <h2>Trust and Review</h2>
+      <h3>Every loan passes the rules or goes to a person</h3>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>Ranges</h4><p>Note rate 2-10. Term 180, 240 or 360. LTV 50-100%.</p></div>
+        <div class="card"><h4>Cross-field</h4><p>First payment after closing. Note amount within 10% of requested. Note amount equal to the final application's loan amount.</p></div>
+        <div class="card"><h4>Governing version</h4><p>Dates such as "December 1, 2019" are normalised to ISO first. If a date still cannot be read, the governing version is undecidable and the loan goes to review.</p></div>
+        <div class="card"><h4>Format and source</h4><p>Two-letter state, loan number present, no low-confidence or low-quality source page.</p></div>
+      </div>
+      <div class="highlight-box anim-fade"><strong>Straight-through accuracy is a build gate.</strong> Values that skip review were 100% correct (110 values) in the latest build. The build fails under 98%.</div>
+      <div class="warning-box anim-fade"><strong>Misses across five builds:</strong> a flood-zone form page (confidence 0.65, no anchor) was typed as appraisal and produced wrong appraisal values. The LTV and state rules queued it. A misread note amount (360,000 vs 329,900) passed every rule, which is why the note is now checked against the final application. One build picked the final application as governing because a date did not parse, which is why dates are now normalised. In the latest build the unreadable-date rule queued both packets, so neither passed a value through unchecked. <strong>Lever:</strong> raise the fallback cutoff (the 0.6-0.75 band is about 85% accurate) or require a form anchor for target documents. A pilot sets it.</div>
+      <div class="context-box anim-fade"><strong>Escalation, latest build:</strong> AGENTIC re-read the 24 selected pages of the 2 queued packets for 0.196 AI credits. A packet clears only if both readings agree and every rule passes. 1 packet cleared automatically, correctly, 1 stayed with a person, and 0 cleared with a wrong value. Across builds 0 or 1 cleared, and a wrong value was never cleared. A re-parse cannot fix a triage error, because it reads the same pages.</div>
+    </section>
+
+    <section class="slide" id="accuracy">
+      <h2>Measured Accuracy</h2>
+      <h3>12 synthetic packets, 681 pages, an answer key of 132 field values (11 fields x 12 packets)</h3>
+      <table class="anim-fade">
+        <thead><tr><th>Measure</th><th>Decision route</th><th>LAYOUT + AI_CLASSIFY on every page</th></tr></thead>
+        <tbody>
+          <tr><td>Pages parsed with LAYOUT</td><td><span class="badge-green">119 (17.5%)</span></td><td>681 (100%)</td></tr>
+          <tr><td>Field-page recall</td><td><span class="badge-green">100% (81 of 81)</span></td><td>100%</td></tr>
+          <tr><td>Field accuracy (132 values), five builds</td><td><span class="badge-green">97.7% to 100% (latest 100%)</span></td><td>97.0% to 100% (latest 97.0%)</td></tr>
+          <tr><td>Governing-version accuracy</td><td><span class="badge-green">100%</span></td><td>100%</td></tr>
+          <tr><td>Page typing</td><td>97.5% (Decision + fallback)</td><td>99.7% (AI_CLASSIFY)</td></tr>
+          <tr><td>AI credits for this corpus</td><td><span class="badge-green">0.68</span></td><td>3.09</td></tr>
+        </tbody>
+      </table>
+      <div class="highlight-box anim-fade"><strong>In the same range as the baseline across five builds (97.7% at worst, 100% in the latest), on under a quarter of the AI credits. Values that skip review must be 98% or better, or the build fails.</strong></div>
+    </section>
+
+    <section class="slide" id="cost">
+      <h2>Cost at 5M Pages</h2>
+      <h3>Projection, directional: measured per-page units x planning shares. $2.00 per AI credit (global, on demand), $3.00 per platform credit assumed.</h3>
+      <table class="anim-fade">
+        <thead><tr><th>Route (USD)</th><th>Low: 20% scanned, 2% field pages</th><th>Mid: 35%, 4%</th><th>High: 50%, 6%</th></tr></thead>
+        <tbody>
+          <tr><td>Decision route</td><td><span class="badge-green">$3,121</span></td><td><span class="badge-green">$4,879</span></td><td><span class="badge-green">$6,636</span></td></tr>
+          <tr><td>Decision + AGENTIC escalation of the review queue</td><td>$3,452</td><td>$5,541</td><td>$7,630</td></tr>
+          <tr><td>Decision triage, AGENTIC instead of LAYOUT on selected pages</td><td>$4,025</td><td>$6,687</td><td>$9,348</td></tr>
+          <tr><td>Text layer + OCR + AI_CLASSIFY every page</td><td>$10,521</td><td>$12,278</td><td>$14,036</td></tr>
+          <tr><td>LAYOUT + AI_CLASSIFY every page</td><td><span class="badge-red">About $45,270</span></td><td><span class="badge-red">$45,275</span></td><td><span class="badge-red">About $45,280</span></td></tr>
+          <tr><td>AGENTIC + AI_CLASSIFY every page</td><td><span class="badge-red">About $90,470</span></td><td><span class="badge-red">$90,475</span></td><td><span class="badge-red">About $90,480</span></td></tr>
+        </tbody>
+      </table>
+      <div class="two-col anim-fade">
+        <div class="card"><h4>Mid, Decision route</h4><p>OCR $2,380 and LAYOUT on selected pages $1,464 are the largest lines. The AI_CLASSIFY fallback ($585), triage ($408), extraction ($11) and the text layer make up the rest of $4,879.</p></div>
+        <div class="card"><h4>Estimated vs billed</h4><p>1.00x for OCR, LAYOUT, AGENTIC, Decision and extraction. 1.05x for AI_CLASSIFY. Joined by query id to ACCOUNT_USAGE.</p></div>
+      </div>
+      <div class="highlight-box anim-fade"><strong>Mid scenario: 9.3x cheaper than LAYOUT on every page, about 18.5x cheaper than AGENTIC on every page, and triage about 8x cheaper than AI_CLASSIFY on every page.</strong></div>
+    </section>
+
+    <section class="slide" id="levers">
+      <h2>Cost Levers and Gates</h2>
+      <div class="card-grid anim-fade">
+        <div class="card" style="border-color: var(--green)"><h4>Scanned share drives OCR</h4><p>The largest line in the mid scenario ($2,380). A pilot measures the real share.</p></div>
+        <div class="card" style="border-color: var(--green)"><h4>Field-page share drives LAYOUT</h4><p>$1,464 in the mid scenario. Anchors and the field map keep it low.</p></div>
+        <div class="card" style="border-color: var(--primary)"><h4>Questions and state length</h4><p>Decision reads the state once per question. Fewer questions or a shorter state means fewer tokens.</p></div>
+        <div class="card" style="border-color: var(--orange)"><h4>Fallback cutoff</h4><p>A higher cutoff buys accuracy with more AI_CLASSIFY calls.</p></div>
+        <div class="card" style="border-color: var(--accent)"><h4>AGENTIC only where visuals carry meaning</h4><p>About 2.2x LAYOUT per page. Buy it for stamps, charts, diagrams or photos, through the escalation tier: $5,541 mid vs $4,879 without it.</p></div>
+      </div>
+      <div class="warning-box anim-fade"><strong>Gates:</strong> snowflake-decision and AGENTIC mode are Preview, and Preview terms need compliance sign-off. snowflake-decision needs CORTEX_ENABLED_CROSS_REGION set to 'AWS_US', 'AWS_GLOBAL' or 'ANY_REGION'. <strong>GA path if not approved:</strong> SQL anchors find candidate pages, and AI_CLASSIFY runs on only those.</div>
+      <div class="context-box anim-fade"><strong>Limits:</strong> 64 questions per call, 2-255 options. Temperature is ignored. response_format, top_p and streaming are not supported.</div>
+    </section>
+
+    <section class="slide" id="closing">
+      <h2>Next Steps</h2>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>1. Pilot on real packets</h4><p>10-20 real packets with hand-checked fields, through the same notebook.</p></div>
+        <div class="card"><h4>2. Measure the shares</h4><p>Replace the planning shares with the measured scanned and field-page shares.</p></div>
+        <div class="card"><h4>3. Calibrate the cutoff</h4><p>Set the fallback cutoff on labelled pages, or require a form anchor for target documents.</p></div>
+        <div class="card"><h4>4. Pick the reader per document type</h4><p>AI_EXTRACT vs LAYOUT + small model, on accuracy per dollar.</p></div>
+        <div class="card"><h4>5. Test AGENTIC on real hard pages</h4><p>Send queued packets with stamps, charts, diagrams or photos through the escalation tier. Keep it only if it clears packets correctly that LAYOUT cannot.</p></div>
+      </div>
+      <pre class="anim-fade"><span class="comment"># run it on your account</span>
+./demo.sh setup -c &lt;connection&gt;   <span class="comment"># about 2 min, no AI credits</span>
+./demo.sh build --yes             <span class="comment"># about 13 min, about 5 AI credits, 14 CHECK lines</span>
+./demo.sh reconcile               <span class="comment"># estimated vs billed, from ACCOUNT_USAGE</span></pre>
+      <div class="highlight-box anim-fade" style="margin-top: 1.5rem;">
+        <strong>Read free, decide cheap, parse only what matters: 97.7% to 100% field accuracy across builds with LAYOUT on 17.5% of pages, and a directional 9.3x lower cost at 5M pages.</strong>
+      </div>
+    </section>
+
+    <!-- SLIDES_END -->
+
+  </main>
+
+  <script>
+    // Progress bar
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = (scrollTop / docHeight) * 100;
+      document.querySelector('.progress-bar').style.width = progress + '%';
+    });
+
+    // Scroll animations
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.anim-fade').forEach(el => observer.observe(el));
+
+    // Active nav tracking
+    const sections = document.querySelectorAll('.slide');
+    const navLinks = document.querySelectorAll('.sidebar a');
+
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(section => {
+        const sectionTop = section.offsetTop - 200;
+        if (window.scrollY >= sectionTop) {
+          current = section.getAttribute('id');
+        }
+      });
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === '#' + current) {
+          link.classList.add('active');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
