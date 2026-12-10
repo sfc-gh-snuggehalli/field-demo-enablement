@@ -1,0 +1,142 @@
+{
+  "id": "default",
+  "label": "Cards & payments",
+  "audience": "Card issuers, payment processors and fintechs",
+  "appTitle": "Sentinel Fraud Command Center",
+  "org": "Sentinel Financial · fictional demo data",
+  "tagline": "Real-time card fraud decisioning on the Snowflake Online Feature Store",
+  "entity": {
+    "singular": "Customer",
+    "plural": "Customers"
+  },
+  "event": {
+    "singular": "Transaction",
+    "plural": "Transactions"
+  },
+  "currency": "USD",
+  "thresholds": {
+    "review": 0.5,
+    "decline": 0.85
+  },
+  "decisions": {
+    "APPROVE": {
+      "label": "Approve",
+      "hint": "Authorise instantly"
+    },
+    "REVIEW": {
+      "label": "Step-up",
+      "hint": "Challenge with OTP or queue for an analyst"
+    },
+    "DECLINE": {
+      "label": "Decline",
+      "hint": "Block and notify the cardholder"
+    }
+  },
+  "channel": {
+    "cardPresent": {
+      "on": "Card present",
+      "off": "Card not present"
+    },
+    "international": {
+      "on": "International",
+      "off": "Domestic"
+    }
+  },
+  "headlineMetric": {
+    "key": "fraud_usd_capture_at_2_5pct",
+    "label": "Fraud $ caught when the riskiest 2.5% are reviewed"
+  },
+  "presets": [
+    {
+      "id": "everyday",
+      "label": "Everyday purchase",
+      "description": "Lunch on a card the customer uses daily",
+      "txn": {
+        "amount": 38.5,
+        "hour": 12,
+        "cardPresent": true,
+        "international": false
+      }
+    },
+    {
+      "id": "night-cnp",
+      "label": "3 a.m. online, abroad",
+      "description": "Large card-not-present purchase from overseas",
+      "txn": {
+        "amount": 2850,
+        "hour": 3,
+        "cardPresent": false,
+        "international": true
+      }
+    },
+    {
+      "id": "camouflaged",
+      "label": "Looks normal",
+      "description": "Ordinary-sized online purchase; only behaviour gives it away",
+      "txn": {
+        "amount": 140,
+        "hour": 21,
+        "cardPresent": false,
+        "international": false
+      }
+    }
+  ],
+  "burst": {
+    "label": "Account-takeover burst",
+    "description": "Six rapid card-not-present purchases. Watch the stream velocity features climb and the decision flip, with no retraining.",
+    "count": 6,
+    "txn": {
+      "amount": 420,
+      "hour": 2,
+      "cardPresent": false,
+      "international": false
+    }
+  },
+  "featureLabels": {
+    "ACCOUNT_AGE_DAYS": "Account age (days)",
+    "CREDIT_SCORE": "Credit score",
+    "AVG_TRANSACTION_AMOUNT": "Typical ticket",
+    "NUM_PREVIOUS_FRAUD_REPORTS": "Prior fraud reports",
+    "TXN_COUNT_24H": "Transactions, 24h",
+    "AVG_TXN_AMT_24H": "Avg amount, 24h",
+    "MAX_TXN_AMT_7D": "Max amount, 7d",
+    "INTL_RATIO_7D": "International share, 7d",
+    "CARD_PRESENT_RATIO_7D": "Card-present share, 7d",
+    "RT_TXN_COUNT_10M": "Transactions, last 10 min",
+    "RT_TXN_COUNT_1H": "Transactions, last hour",
+    "RT_SUM_TXN_AMT_1H": "Spend, last hour",
+    "RT_MAX_TXN_AMT_1H": "Largest, last hour",
+    "TRANSACTION_AMOUNT": "Amount (this transaction)",
+    "AVG_MONTHLY_TRANSACTIONS": "Typical monthly activity",
+    "NUM_CARDS_ON_FILE": "Cards on file",
+    "IS_PREMIUM_MEMBER": "Premium member",
+    "AVG_TXN_AMT_1H": "Avg amount, 1h",
+    "AVG_TXN_AMT_7D": "Avg amount, 7d",
+    "STD_TXN_AMT_24H": "Amount spread, 24h",
+    "STD_TXN_AMT_7D": "Amount spread, 7d",
+    "MAX_TXN_AMT_24H": "Max amount, 24h",
+    "MIN_TXN_AMT_7D": "Min amount, 7d",
+    "SUM_TXN_AMT_24H": "Spend, 24h",
+    "SUM_TXN_AMT_7D": "Spend, 7d",
+    "TXN_COUNT_1H": "Transactions, 1h (tiled)",
+    "TXN_COUNT_7D": "Transactions, 7d",
+    "INTL_RATIO_24H": "International share, 24h",
+    "CARD_PRESENT_RATIO_24H": "Card-present share, 24h",
+    "AVG_TXN_HOUR_7D": "Usual hour, 7d",
+    "STD_TXN_HOUR_7D": "Spread of hours, 7d",
+    "RT_RISK_SCORE_SUM_1H": "Risk signals, last hour",
+    "TRANSACTION_HOUR": "Hour of day",
+    "TRANSACTION_DAY_OF_WEEK": "Day of week",
+    "IS_WEEKEND": "Weekend",
+    "CARD_PRESENT": "Card present",
+    "IS_INTERNATIONAL": "International",
+    "LAST_TRANSACTION_AMOUNT": "Last event amount",
+    "LAST_RISK_SCORE": "Last event risk score"
+  },
+  "talkTrack": {
+    "decide": "One transaction, end to end. Features come from four online feature views in parallel, served in single-digit milliseconds inside Snowflake, the model scores through a stable Gateway URL, and the decision returns in one round trip.",
+    "feed": "Live traffic. Every event is scored, then streamed into the feature store, so the next decision for that customer already sees it.",
+    "rollout": "Ship a better model without changing the URL clients call. Shift traffic in steps, and roll back instantly.",
+    "monitor": "Every request and response is captured automatically. Late labels join on transaction ID to compare versions on precision, recall and drift."
+  }
+}

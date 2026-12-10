@@ -44,6 +44,7 @@ module: run `./setup.sh`, then `cd app && npm run dev`.
 | Call-Transcript Topics to Churn, Where the Data Already Lives | ML engineers, data scientists & data engineers | Presentation + Hands-on Lab | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/transcript-churn-ml/presentations/transcript-churn-ml.html) |
 | Context Engineering and Agent Orchestration | Data & analytics leaders, analytics engineers, AI platform teams | Presentation + Hands-on Lab + App | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/context-agent-orchestration/presentations/context-agent-orchestration.html) |
 | Document Triage with Snowflake Decision: Read Free, Decide Cheap, Parse Only What Matters | Data & AI engineers, document-processing architects & SEs sizing large document runs | Presentation + Hands-on Lab | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/document-triage-decision/presentations/document-triage-decision.html) |
+| Real-Time Fraud Detection: Online Feature Store → Gateway A/B → Command Center App | ML engineers, fraud/risk platform teams & SEs showing sub-30 ms decisions | Hands-on Lab + App | — |
 <!-- MODULE_TABLE_END -->
 
 ---
@@ -329,6 +330,28 @@ A lender needs about a dozen fields from about 5M pages of legacy loan packets, 
 | `lab/reconcile.sql` | Estimated vs billed credits per step |
 | `lab/cleanup.sql` | Tear everything down to start fresh |
 
+### Real-Time Fraud Detection: Online Feature Store → Gateway A/B → Command Center App
+
+**Location:** `realtime-fraud-ofs/`
+
+Score a card transaction in about 20 ms in-region (p99 about 28 ms) with features read from the
+Postgres-backed Snowflake Online Feature Store: batch profile and tiled aggregates plus streaming
+velocity features that update seconds after each event. Train V1 (batch features) and V2 (+ stream
+features) with ML Jobs and the Tuner, serve both on SPCS behind a Snowflake Gateway, shift traffic
+V1→V2, and watch both monitors. The "Sentinel Fraud Command Center" app (Next.js on Snowflake App
+Runtime) is a visual front end: per-decision feature reads with latency, SHAP explanations, a live
+transaction feed and the Gateway A/B rollout. Generic brand; persona JSON files reskin it per audience.
+
+| File | Description |
+|------|-------------|
+| `README.md` | Run order, measured numbers, gotchas, cost, suspend/resume |
+| `pyproject.toml`, `uv.lock` | Python environment (`snowflake-ml-python[feature_store]`, XGBoost) |
+| `notebooks_ofs/00`–`05` | Setup → feature views (batch + stream) → training and HPO (ML Jobs) → Gateway deploy → monitors and A/B replay → latency benchmark |
+| `source_ofs/` | Config, synthetic data generator, OFS REST client, training, HPO, benchmark job |
+| `simulator_ofs/` | CLI: score one transaction, stream-ingest events, load test |
+| `app/` | Sentinel Fraud Command Center: Next.js App Runtime app, `app.yml`, persona configs |
+| `scripts/suspend.sql`, `resume.sql`, `teardown.sql` | Pause compute between demos, bring it back, or remove everything |
+
 <!-- MODULE_SECTIONS_END -->
 
 ---
@@ -546,6 +569,13 @@ field-demo-enablement/
 │   └── lab/
 │       ├── document-triage-decision-lab.ipynb
 │       └── setup.sql, reconcile.sql, cleanup.sql
+├── realtime-fraud-ofs/          # Online Feature Store + Gateway A/B fraud scoring, Command Center app
+│   ├── README.md
+│   ├── pyproject.toml, uv.lock
+│   ├── notebooks_ofs/           # 00_setup … 05_simulator
+│   ├── source_ofs/, simulator_ofs/
+│   ├── scripts/                 # suspend.sql, resume.sql, teardown.sql
+│   └── app/                     # Sentinel Fraud Command Center (Next.js for App Runtime)
 <!-- REPO_TREE_END -->
 ```
 

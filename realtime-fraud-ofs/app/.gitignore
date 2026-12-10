@@ -1,0 +1,9 @@
+# The repo-level .gitignore excludes every lib/ (Python build dirs); this app's lib/ is source.
+!lib/
+
+node_modules/
+.next/
+output/
+*.tsbuildinfo
+.env*
+!.env.example

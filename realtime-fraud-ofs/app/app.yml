@@ -1,0 +1,64 @@
+# created-by: snowflake-apps-create; template=nextjs-template; skill-version=1.0.0
+version: 2
+
+name: FRAUD_COMMAND_CENTER
+database: FRAUD_OFS_DEMO_DB
+schema: APP
+query_warehouse: FRAUD_OFS_WH
+compute_resource: SERVERLESS
+
+label: "Sentinel Fraud Command Center"
+description: "Real-time fraud decisioning on the Snowflake Online Feature Store: live scoring, explanations, canary rollout and A/B monitoring."
+icon: "public/icon.svg"
+
+runtime: node
+
+install:
+  commands:
+    - ["npm", "ci", "--include=dev"]
+
+build:
+  commands:
+    - ["npm", "run", "build"]
+    # For standalone mode
+    - ["cp", "-r", ".next/static", ".next/standalone/.next/static"]
+    - ["cp", "-r", "public", ".next/standalone/public"]
+    # Avoid packaging extra node_modules since standalone includes its own
+    - ["rm", "-rf", "node_modules"]
+
+run:
+  command: ["node", ".next/standalone/server.js"]
+
+# Serverless checks this route (≈100 ms budget) to decide whether a version is up.
+health_check: /status
+
+# The OFS REST APIs and the Gateway accept only a PAT (or key-pair JWT), so the deployed app
+# reads one from this secret (lib/pat.ts). It belongs to FRAUD_CC_SVC, a service user whose
+# role can only query/ingest features and call the Gateway; see the demo README.
+secrets:
+  - name: FRAUD_OFS_PAT
+    secret: FRAUD_OFS_DEMO_DB.APP.FRAUD_CC_PAT_SECRET
+
+# Egress to the online service (query + ingest) and Gateway hostnames only.
+external_access_integrations:
+  - FRAUD_CC_EAI
+
+# Personas offered by this deployment. Keep every persona generic (fictional brand, no customer
+# names) so one URL can be shown to any audience.
+environment_variables:
+  - name: DEMO_PERSONA
+    value: "default"
+  - name: DEMO_PERSONAS
+    value: "default,deposits"
+
+ignore:
+  - node_modules
+  - .env*
+  - __pycache__
+  - "*.pyc"
+  - .next
+  - .git
+  - snowflake.log
+  - output
+  - "*.tsbuildinfo"
+  - app.yml.builder

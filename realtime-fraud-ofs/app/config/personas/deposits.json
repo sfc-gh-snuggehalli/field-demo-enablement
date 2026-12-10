@@ -1,0 +1,142 @@
+{
+  "id": "deposits",
+  "label": "Deposits & checks",
+  "audience": "Banks, credit unions and fintechs scoring deposits and funds availability",
+  "appTitle": "Sentinel Fraud Command Center",
+  "org": "Sentinel Financial · fictional demo data",
+  "tagline": "Near-real-time features for every model: decisions in one round trip, governed rollout, and monitoring in one platform",
+  "entity": {
+    "singular": "Account holder",
+    "plural": "Account holders"
+  },
+  "event": {
+    "singular": "Item",
+    "plural": "Items"
+  },
+  "currency": "USD",
+  "thresholds": {
+    "review": 0.5,
+    "decline": 0.85
+  },
+  "decisions": {
+    "APPROVE": {
+      "label": "Make funds available",
+      "hint": "Release funds instantly"
+    },
+    "REVIEW": {
+      "label": "Hold for review",
+      "hint": "Place a hold or route to an analyst"
+    },
+    "DECLINE": {
+      "label": "Decline",
+      "hint": "Refuse the item and flag the account"
+    }
+  },
+  "channel": {
+    "cardPresent": {
+      "on": "In person (teller / ATM)",
+      "off": "Remote (mobile / online)"
+    },
+    "international": {
+      "on": "Out-of-pattern counterparty",
+      "off": "Known counterparty"
+    }
+  },
+  "headlineMetric": {
+    "key": "fraud_usd_capture_at_2_5pct",
+    "label": "Fraud $ caught in the riskiest 2.5% of items"
+  },
+  "presets": [
+    {
+      "id": "routine",
+      "label": "Routine deposit",
+      "description": "Typical amount, in person, business hours",
+      "txn": {
+        "amount": 64,
+        "hour": 11,
+        "cardPresent": true,
+        "international": false
+      }
+    },
+    {
+      "id": "night-remote",
+      "label": "Large remote item, 3 a.m.",
+      "description": "Remote channel, unfamiliar counterparty, many times the usual amount",
+      "txn": {
+        "amount": 2850,
+        "hour": 3,
+        "cardPresent": false,
+        "international": true
+      }
+    },
+    {
+      "id": "camouflaged",
+      "label": "Ordinary-looking item",
+      "description": "Nothing unusual about the item itself; only account behaviour gives it away",
+      "txn": {
+        "amount": 140,
+        "hour": 21,
+        "cardPresent": false,
+        "international": false
+      }
+    }
+  ],
+  "burst": {
+    "label": "Rapid-fire remote items",
+    "description": "Six remote items in quick succession, the kick-off pattern of a deposit fraud run. Velocity features update on every event and the decision flips, with no retraining.",
+    "count": 6,
+    "txn": {
+      "amount": 420,
+      "hour": 2,
+      "cardPresent": false,
+      "international": false
+    }
+  },
+  "featureLabels": {
+    "ACCOUNT_AGE_DAYS": "Account tenure (days)",
+    "CREDIT_SCORE": "Credit score",
+    "AVG_TRANSACTION_AMOUNT": "Typical amount",
+    "NUM_PREVIOUS_FRAUD_REPORTS": "Prior returned / fraud items",
+    "TXN_COUNT_24H": "Items, 24h",
+    "AVG_TXN_AMT_24H": "Avg amount, 24h",
+    "MAX_TXN_AMT_7D": "Max amount, 7d",
+    "INTL_RATIO_7D": "Out-of-pattern share, 7d",
+    "CARD_PRESENT_RATIO_7D": "In-person share, 7d",
+    "RT_TXN_COUNT_10M": "Items, last 10 min",
+    "RT_TXN_COUNT_1H": "Items, last hour",
+    "RT_SUM_TXN_AMT_1H": "Amount, last hour",
+    "RT_MAX_TXN_AMT_1H": "Largest, last hour",
+    "TRANSACTION_AMOUNT": "Amount (this item)",
+    "AVG_MONTHLY_TRANSACTIONS": "Typical monthly activity",
+    "NUM_CARDS_ON_FILE": "Linked accounts",
+    "IS_PREMIUM_MEMBER": "Premium relationship",
+    "AVG_TXN_AMT_1H": "Avg amount, 1h",
+    "AVG_TXN_AMT_7D": "Avg amount, 7d",
+    "STD_TXN_AMT_24H": "Amount spread, 24h",
+    "STD_TXN_AMT_7D": "Amount spread, 7d",
+    "MAX_TXN_AMT_24H": "Max amount, 24h",
+    "MIN_TXN_AMT_7D": "Min amount, 7d",
+    "SUM_TXN_AMT_24H": "Amount, 24h",
+    "SUM_TXN_AMT_7D": "Amount, 7d",
+    "TXN_COUNT_1H": "Items, 1h (tiled)",
+    "TXN_COUNT_7D": "Items, 7d",
+    "INTL_RATIO_24H": "Out-of-pattern share, 24h",
+    "CARD_PRESENT_RATIO_24H": "In-person share, 24h",
+    "AVG_TXN_HOUR_7D": "Usual hour, 7d",
+    "STD_TXN_HOUR_7D": "Spread of hours, 7d",
+    "RT_RISK_SCORE_SUM_1H": "Risk signals, last hour",
+    "TRANSACTION_HOUR": "Hour of day",
+    "TRANSACTION_DAY_OF_WEEK": "Day of week",
+    "IS_WEEKEND": "Weekend",
+    "CARD_PRESENT": "In-person channel",
+    "IS_INTERNATIONAL": "Out-of-pattern counterparty",
+    "LAST_TRANSACTION_AMOUNT": "Last item amount",
+    "LAST_RISK_SCORE": "Last item risk score"
+  },
+  "talkTrack": {
+    "decide": "Features recalculated as items arrive, served in single-digit milliseconds, joined to a model running on Snowpark Container Services. Feature names on screen are the demo's card-transaction columns; labels show the deposit-risk analogue.",
+    "feed": "Every item is scored and then written back to the feature store, so the next decision on that account sees it within a second. The same features generate point-in-time training sets, with no separate pipeline.",
+    "rollout": "Shadow and traffic-split rollouts as a governed, one-statement change behind a stable endpoint, with every request and response logged for audit. Dollar capture is measured at a 2.5% review rate because this synthetic data is 2% fraud; at production fraud rates the same metric is typically read at 0.5%.",
+    "monitor": "Per-version performance on live traffic. Labels such as returned items join on the item ID whenever they arrive, and drift is tracked against the production model."
+  }
+}
