@@ -20,7 +20,7 @@
  */
 
 import { createSarClient, type CallerClient, type SarClient } from '@snowflake/sar-sdk';
-import { createConnectionOptions, fromDefault } from '@snowflake/sar-sdk/auth';
+import { createConnectionOptions, fromDefault, fromToml } from '@snowflake/sar-sdk/auth';
 import { createConnectionManager } from '@snowflake/sar-sdk/connections';
 import { createFetchClient } from '@snowflake/sar-sdk/http';
 import { createQueryClient } from '@snowflake/sar-sdk/query';
@@ -39,9 +39,14 @@ const development = process.env.NODE_ENV === 'development';
 
 function createClient(): SarClient {
   // fromDefault() reads the mounted platform token when one exists, and the default SnowCLI
-  // profile otherwise. Cache the local SSO token: a dev server started in the background has
-  // no TTY, and without this every query can open a new browser tab.
-  const connection = fromDefault() as ReturnType<typeof fromDefault> & Record<string, unknown>;
+  // profile otherwise; locally, ./demo.sh app names the connection chosen at setup instead.
+  // Cache the local SSO token: a dev server started in the background has no TTY, and without
+  // this every query can open a new browser tab.
+  const named = process.env.SNOWFLAKE_DEFAULT_CONNECTION_NAME;
+  const connection = (onPlatform() || !named ? fromDefault() : fromToml({ name: named })) as ReturnType<
+    typeof fromDefault
+  > &
+    Record<string, unknown>;
   connection.clientStoreTemporaryCredential = true;
   if (!onPlatform()) {
     // Locally, sign in with the demo PAT (restricted to the role that owns the demo objects)

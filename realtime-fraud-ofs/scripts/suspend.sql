@@ -1,9 +1,9 @@
--- Fraud detection OFS demo: pause the hourly-billed compute between demos.
+-- Fraud detection OFS demo: pause the hourly-billed compute between demos (./demo.sh suspend).
 -- Run as the role that owns the demo objects (ACCOUNTADMIN by default).
 --
 -- What keeps billing after this script:
 --   * The Online Feature Store service bills every hour it EXISTS and cannot be
---     suspended. Drop it with teardown.sql (or fs.drop_online_service()) if the gap is long;
+--     suspended. Drop it with ./demo.sh teardown if the gap is long;
 --     re-creating takes about 10 minutes and the feature views must be re-registered.
 --   * Storage (tables, model artifacts, inference logs) bills at storage rates.
 
@@ -22,7 +22,7 @@ ALTER DYNAMIC TABLE IF EXISTS FRAUD_OFS_DEMO_DB.FEATURE_STORE."CUSTOMER_TXN_AGG$
 ALTER DYNAMIC TABLE IF EXISTS FRAUD_OFS_DEMO_DB.FEATURE_STORE."TXN_STREAM_AGG$V1" SUSPEND;
 ALTER DYNAMIC TABLE IF EXISTS FRAUD_OFS_DEMO_DB.FEATURE_STORE."CUSTOMER_PROFILE_FEATURES$V1" SUSPEND;
 
-ALTER COMPUTE POOL IF EXISTS ML_INFERENCE_POOL STOP ALL;
-ALTER COMPUTE POOL IF EXISTS ML_INFERENCE_POOL SUSPEND;
-ALTER COMPUTE POOL IF EXISTS ML_TRAINING_POOL SUSPEND;
+-- Suspend, never STOP ALL: STOP ALL drops the services, and resume.sql could not bring them back.
+ALTER COMPUTE POOL IF EXISTS FRAUD_OFS_INFERENCE_POOL SUSPEND;
+ALTER COMPUTE POOL IF EXISTS FRAUD_OFS_TRAINING_POOL SUSPEND;
 ALTER WAREHOUSE IF EXISTS FRAUD_OFS_WH SUSPEND;

@@ -10,16 +10,20 @@
 import { readLocalPat, onPlatform } from './platform';
 import { snowflake } from './snowflake';
 
-let cached: string | null = null;
+let cached: { pat: string; at: number } | null = null;
+
+// Re-read every few minutes: ./demo.sh pat rotates the token and App Runtime refreshes the mounted
+// secret, so a running app picks up the new PAT without a redeploy.
+const TTL_MS = 5 * 60 * 1000;
 
 export async function getPat(): Promise<string> {
-  if (cached) return cached;
+  if (cached && Date.now() - cached.at < TTL_MS) return cached.pat;
   const pat = onPlatform() ? await snowflake.secrets.getString('FRAUD_OFS_PAT') : readLocalPat();
   if (!pat) {
     throw new Error(
       'No PAT configured. Set SNOWFLAKE_PAT, or write the token to ~/.snowflake/fraud_ofs_pat.',
     );
   }
-  cached = pat.trim();
-  return cached;
+  cached = { pat: pat.trim(), at: Date.now() };
+  return cached.pat;
 }

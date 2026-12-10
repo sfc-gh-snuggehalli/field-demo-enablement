@@ -123,10 +123,18 @@ export function Rollout({ persona }: { persona: Persona }) {
             <span className="font-mono text-stage-muted">same URL for every client</span>
           </div>
           <div className="mt-2 flex h-10 w-full overflow-hidden rounded-md" role="img" aria-label={split ? `V1 ${split.V1}%, V2 ${split.V2}%` : 'Split unknown'}>
-            <div className="flex items-center bg-brand px-3 font-mono text-sm font-semibold text-stage transition-[width] duration-700" style={{ width: `${split?.V1 ?? 50}%` }}>
+            {/* Widths come from the split; padding only when a segment is wide enough to label, so a
+                0% segment really is zero width. */}
+            <div
+              className={cn('flex items-center bg-brand font-mono text-sm font-semibold text-stage transition-[width] duration-700', (split?.V1 ?? 50) > 8 && 'px-3')}
+              style={{ width: `${split?.V1 ?? 50}%` }}
+            >
               {split && split.V1 > 8 ? `V1 ${split.V1}%` : ''}
             </div>
-            <div className="flex flex-1 items-center justify-end bg-review px-3 font-mono text-sm font-semibold text-stage transition-[width] duration-700">
+            <div
+              className={cn('flex items-center justify-end bg-review font-mono text-sm font-semibold text-stage transition-[width] duration-700', (split?.V2 ?? 50) > 8 && 'px-3')}
+              style={{ width: `${split?.V2 ?? 50}%` }}
+            >
               {split && split.V2 > 8 ? `V2 ${split.V2}%` : ''}
             </div>
           </div>

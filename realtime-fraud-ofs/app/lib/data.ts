@@ -86,7 +86,7 @@ export async function platformStatus() {
     snowflake.query(`SELECT SYSTEM$GET_FEATURE_STORE_ONLINE_SERVICE_STATUS('${FQ_FS}') AS S`),
     snowflake.query(`SHOW ONLINE FEATURE TABLES IN SCHEMA ${FQ_FS}`),
     snowflake.query(`SHOW SERVICES LIKE 'FRAUD_OFS_SVC_%' IN SCHEMA ${FQ_ML}`),
-    snowflake.query(`SHOW COMPUTE POOLS LIKE 'ML_%_POOL'`),
+    snowflake.query(`SHOW COMPUTE POOLS LIKE 'FRAUD_OFS_%_POOL'`),
   ]);
   const online = parseJson<{ status?: string; size?: string }>(ofs.rows[0]?.S, {});
   return {
@@ -167,14 +167,18 @@ export async function writeLabels(labels: { id: string; isFraud: boolean }[], so
   );
 }
 
-/** Traffic per version over the last `minutes`, straight from the auto-captured logs. */
+/**
+ * Traffic per version over the last `minutes`, straight from the auto-captured logs. Their
+ * TIMESTAMP is NTZ in UTC, so compare with SYSDATE() (UTC) and return an explicit UTC ISO string;
+ * CURRENT_TIMESTAMP() would shift the window by the session's time zone offset.
+ */
 export async function trafficByVersion(minutes = 60) {
   const { rows } = await snowflake.query(
     `SELECT RESOURCE_ATTRIBUTES:"snow.model.version.name"::STRING AS VERSION,
-            DATE_TRUNC('minute', TIMESTAMP) AS MINUTE,
+            TO_CHAR(DATE_TRUNC('minute', TIMESTAMP), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS MINUTE,
             COUNT(*) AS N
      FROM TABLE(INFERENCE_TABLE('${FQ_ML}.${MODEL}', GATEWAY => '${FQ_ML}.${GATEWAY}'))
-     WHERE TIMESTAMP > DATEADD('minute', -?, CURRENT_TIMESTAMP())
+     WHERE TIMESTAMP > DATEADD('minute', -?, SYSDATE())
        AND RECORD_ATTRIBUTES:"snow.model_serving.function.name" = 'predict_proba'
      GROUP BY 1, 2 ORDER BY 2`,
     { binds: [minutes] },
@@ -194,7 +198,7 @@ export async function liveAB(reviewThreshold: number, hours = 24) {
               RECORD_ATTRIBUTES:"snow.model_serving.response.data.output_feature_1"::FLOAT AS P,
               RECORD_ATTRIBUTES:"snow.model_serving.request.data.TRANSACTION_AMOUNT"::FLOAT AS AMT
        FROM TABLE(INFERENCE_TABLE('${FQ_ML}.${MODEL}', GATEWAY => '${FQ_ML}.${GATEWAY}'))
-       WHERE TIMESTAMP > DATEADD('hour', -?, CURRENT_TIMESTAMP())
+       WHERE TIMESTAMP > DATEADD('hour', -?, SYSDATE())  -- TIMESTAMP is NTZ in UTC
          AND RECORD_ATTRIBUTES:"snow.model_serving.function.name" = 'predict_proba'
      ), labelled AS (
        SELECT l.*, gt.IS_FRAUD FROM logs l

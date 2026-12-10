@@ -25,6 +25,7 @@ const sdk = vi.hoisted(() => {
     createFetchClient: vi.fn(() => fetchClient),
     createSecretsClient: vi.fn(() => secretsClient),
     fromDefault: vi.fn(() => ({ account: 'test' })),
+    fromToml: vi.fn((input: { name: string }) => ({ account: `toml-${input.name}` })),
     configure: vi.fn(),
   };
 });
@@ -35,6 +36,7 @@ vi.mock('@snowflake/sar-sdk', () => ({ createSarClient: sdk.createSarClient }));
 vi.mock('@snowflake/sar-sdk/auth', () => ({
   createConnectionOptions: sdk.createConnectionOptions,
   fromDefault: sdk.fromDefault,
+  fromToml: sdk.fromToml,
 }));
 vi.mock('@snowflake/sar-sdk/connections', () => ({
   createConnectionManager: sdk.createConnectionManager,
@@ -57,6 +59,16 @@ describe('lib/snowflake', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SNOWFLAKE_DEFAULT_CONNECTION_NAME', '');
+  });
+
+  it('uses the named connection locally when SNOWFLAKE_DEFAULT_CONNECTION_NAME is set', async () => {
+    vi.stubEnv('SNOWFLAKE_DEFAULT_CONNECTION_NAME', 'demo_conn');
+    const { snowflake } = await load();
+    await snowflake.query('SELECT 1');
+
+    expect(sdk.fromToml).toHaveBeenCalledWith({ name: 'demo_conn' });
+    expect(sdk.fromDefault).not.toHaveBeenCalled();
   });
 
   it('reads the connection on first use, not at import', async () => {

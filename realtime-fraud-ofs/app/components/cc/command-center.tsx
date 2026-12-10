@@ -1,6 +1,7 @@
 'use client';
 
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Persona } from '@/lib/persona';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
@@ -83,27 +84,25 @@ export function CommandCenter({
 
         <div className="flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto">
           {personas.length > 1 && (
-            <>
-            <label className="sr-only" htmlFor="persona">
-              Audience
-            </label>
-            <select
-              id="persona"
+            <Select
               value={persona.id}
-              onChange={(e) => {
+              onValueChange={(id) => {
                 const url = new URL(window.location.href);
-                url.searchParams.set('persona', e.target.value);
+                url.searchParams.set('persona', id);
                 window.location.assign(url);
               }}
-              className="h-8 min-w-0 flex-1 truncate rounded-md border bg-background px-2 text-xs text-muted-foreground sm:max-w-56 sm:flex-none"
             >
-              {personas.map((p) => (
-                <option key={p.id} value={p.id} title={p.audience}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            </>
+              <SelectTrigger aria-label="Audience" className="min-w-0 flex-1 sm:w-auto sm:max-w-56 sm:flex-none">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                {personas.map((p) => (
+                  <SelectItem key={p.id} value={p.id} description={p.audience}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
           <StatusSheet overview={overview.data} loading={overview.isPending} healthy={Boolean(healthy)} />
           <ThemeToggle />

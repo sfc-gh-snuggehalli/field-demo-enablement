@@ -1,3 +1,6 @@
+# Local environment for the lab: notebooks, setup/benchmark scripts, the simulator and the
+# Snowflake CLI. `./demo.sh setup` runs `uv sync` against this file. app/ is a separate Node
+# project (npm), installed by `./demo.sh setup` as well.
 [project]
 name = "fraud-detection-ofs"
 version = "0.2.0"
@@ -14,11 +17,13 @@ dependencies = [
     "snowflake-ml-python[feature_store]>=2.6.0",
     "snowflake-snowpark-python>=1.30",
     "snowflake-connector-python[pandas]>=3.12",
+    "snowflake-cli>=3.10",
 ]
 
 [dependency-groups]
 # install with: uv sync (dev group is installed by default)
 dev = [
+    "jupyterlab>=4.2",
     "ipykernel>=6.29",
     "nbconvert>=7.16",
     "nbclient>=0.10",

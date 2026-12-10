@@ -10,8 +10,14 @@ Environment variables (all optional):
     FRAUD_OFS_WH           warehouse                 (FRAUD_OFS_WH)
     FRAUD_OFS_ROLE         role used for setup       (ACCOUNTADMIN)
     FRAUD_OFS_ONLINE_SIZE  online service size       (S)
+    FRAUD_OFS_TRAINING_POOL / FRAUD_OFS_INFERENCE_POOL
+                           compute pools             (FRAUD_OFS_TRAINING_POOL / _INFERENCE_POOL)
     SNOWFLAKE_PAT          programmatic access token (required for OFS REST + Gateway)
     SNOWFLAKE_PAT_FILE     file holding the PAT, read when SNOWFLAKE_PAT is unset
+    DEMO_EXPECTED_ACCOUNT  account the notebooks may run in (./demo.sh setup writes it to .env)
+
+./demo.sh setup writes FRAUD_OFS_CONNECTION, SNOWFLAKE_PAT_FILE and DEMO_EXPECTED_ACCOUNT to
+.env, and every demo.sh command loads it.
 """
 import os
 
@@ -26,8 +32,8 @@ PRODUCER_ROLE   = 'FRAUD_OFS_PRODUCER'
 CONSUMER_ROLE   = 'FRAUD_OFS_CONSUMER'
 ONLINE_SIZE     = os.getenv('FRAUD_OFS_ONLINE_SIZE', 'S')
 
-TRAINING_POOL   = os.getenv('FRAUD_OFS_TRAINING_POOL', 'ML_TRAINING_POOL')
-INFERENCE_POOL  = os.getenv('FRAUD_OFS_INFERENCE_POOL', 'ML_INFERENCE_POOL')
+TRAINING_POOL   = os.getenv('FRAUD_OFS_TRAINING_POOL', 'FRAUD_OFS_TRAINING_POOL')
+INFERENCE_POOL  = os.getenv('FRAUD_OFS_INFERENCE_POOL', 'FRAUD_OFS_INFERENCE_POOL')
 
 MODEL_NAME      = 'FRAUD_OFS_MODEL'
 EXPERIMENT_NAME = 'FRAUD_OFS_EXPERIMENT'
@@ -127,6 +133,28 @@ def get_session(use_pat=True):
     session = Session.builder.configs({'connection': conn}).create()
     session.sql_simplifier_enabled = False
     return session
+
+
+def check_account(session):
+    """Stop unless the session is in DEMO_EXPECTED_ACCOUNT (when set). Returns the account."""
+    account = session.sql('SELECT CURRENT_ACCOUNT_NAME()').collect()[0][0]
+    expected = os.getenv('DEMO_EXPECTED_ACCOUNT')
+    if expected and account.upper() != expected.upper():
+        raise SystemExit(f'STOP: connected to {account}, but this demo may only run in {expected}. '
+                         'Fix FRAUD_OFS_CONNECTION or re-run ./demo.sh setup.')
+    return account
+
+
+CHECKS = {}
+
+
+def check(section, ok, evidence):
+    """Print one CHECK line (./demo.sh build echoes these) and stop on FAIL."""
+    status = 'PASS' if ok else 'FAIL'
+    CHECKS[section] = (status, evidence)
+    print(f'CHECK {section}: {status} | {evidence}')
+    if not ok:
+        raise AssertionError(f'CHECK {section} failed: fix the cause and re-run this section')
 
 
 def use_context(session, schema=ML_SCHEMA):

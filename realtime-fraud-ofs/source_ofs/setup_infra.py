@@ -4,9 +4,10 @@ Postgres-backed Online Service, then wait for the service to reach RUNNING.
 
 Idempotent: safe to re-run. Notebook 00 calls the same steps interactively; this
 script exists so the slow part (online service provisioning, ~8-10 min) can be
-started headlessly.
+started headlessly (./demo.sh setup runs it).
 
     uv run python source_ofs/setup_infra.py
+    uv run python source_ofs/setup_infra.py --drop-online-service   # ./demo.sh teardown
 """
 import os
 import sys
@@ -71,8 +72,36 @@ def ensure_online_service(session, fs, timeout_min=30):
     return status
 
 
+def drop_online_service(session):
+    """Drop the online service (it bills every hour it exists). No-op when there is none."""
+    exists = session.sql(f"SHOW SCHEMAS LIKE '{cfg.FEATURE_SCHEMA}' IN DATABASE {cfg.DATABASE}").collect() \
+        if session.sql(f"SHOW DATABASES LIKE '{cfg.DATABASE}'").collect() else []
+    if not exists:
+        print(f'No {cfg.DATABASE}.{cfg.FEATURE_SCHEMA}; no online service to drop')
+        return
+    fs = get_feature_store(session)
+    if fs.get_online_service_status().status.upper() == 'NOT_FOUND':
+        print('No online service to drop')
+        return
+    # The service refuses to drop while feature views exist (error 608001), so remove them, and
+    # the stream sources they read, first.
+    for row in fs.list_feature_views().select('NAME', 'VERSION').collect():
+        fs.delete_feature_view(row['NAME'], row['VERSION'])
+        print(f'  deleted feature view {row["NAME"]}/{row["VERSION"]}')
+    for row in fs.list_stream_sources().collect():
+        name = row['NAME'] if 'NAME' in row.as_dict() else row[0]
+        fs.delete_stream_source(name)
+        print(f'  deleted stream source {name}')
+    result = fs.drop_online_service()
+    print(f'Online service dropped: {result.status} {result.message or ""}')
+
+
 if __name__ == '__main__':
     session = cfg.get_session()
+    session.sql(f'USE ROLE {cfg.ROLE}').collect()
+    if '--drop-online-service' in sys.argv[1:]:
+        drop_online_service(session)
+        sys.exit(0)
     create_base_objects(session)
     fs = get_feature_store(session, create=True)
     ensure_online_service(session, fs)

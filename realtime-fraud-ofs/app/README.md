@@ -39,23 +39,24 @@ Optional environment: `DEMO_PERSONA`, `FRAUD_OFS_DB`, `FRAUD_OFS_ENDPOINT_ACCESS
 2. **Egress** to the online service and Gateway hosts (`*.snowflakecomputing.app:443`) through an external access integration (`external_access_integrations:`).
 3. **A network policy** on the PAT's user that allows the App Runtime egress addresses, not just VPN. A PAT is rejected with HTTP 401 from any address the user's policy doesn't allow.
 
-On the SE demo account these exist already (option A, mirroring the Meridian demo's pattern):
+On a fresh account, from the module folder after `build`:
+
+```bash
+bash demo.sh deploy --yes     # identity, PAT secret, egress, network policy, snow app deploy, smoke test
+```
+
+`deploy` runs [`../scripts/app_runtime_access.sql`](../scripts/app_runtime_access.sql) and is safe to re-run. It creates:
 
 | Object | Purpose |
 |---|---|
 | user `FRAUD_CC_SVC` (TYPE = SERVICE), role `FRAUD_CC_RUNTIME` | least-privilege identity: `FRAUD_OFS_CONSUMER` + `FRAUD_OFS_PRODUCER`, `USAGE` on the gateway, `ALL_ENDPOINTS_USAGE` on both services |
-| network policy `FRAUD_CC_SVC_POLICY` | VPN IPs + Snowflake egress ranges (`SYSTEM$GET_SNOWFLAKE_EGRESS_IP_RANGES`) via the existing Meridian network rules |
-| PAT `FRAUD_CC_PAT` (30 days) → SECRET `FRAUD_OFS_DEMO_DB.APP.FRAUD_CC_PAT_SECRET` | mounted as `FRAUD_OFS_PAT` |
-| network rule `APP.FRAUD_CC_EGRESS_RULE`, EAI `FRAUD_CC_EAI` | egress to the OFS query, OFS ingest and Gateway hostnames only |
+| PAT `FRAUD_CC_PAT` (7 days, role-restricted) → SECRET `APP.FRAUD_CC_PAT_SECRET` | mounted as `FRAUD_OFS_PAT`; `bash demo.sh pat` rotates it and the running app re-reads it within 5 minutes |
+| network rule `APP.FRAUD_CC_EGRESS_RULE`, EAI `FRAUD_CC_EAI` | egress to the OFS query, OFS ingest and Gateway hostnames, read from the account at deploy time |
+| network rules `APP.FRAUD_CC_SNOWFLAKE_EGRESS_IPS`, `APP.FRAUD_CC_ACCOUNT_IPS`, policy `FRAUD_CC_SVC_POLICY` | on `FRAUD_CC_SVC` only: Snowflake's egress ranges (`SYSTEM$GET_SNOWFLAKE_EGRESS_IP_RANGES`) plus the account policy's allowed IPs; the account policy is untouched |
 
-Deploy as the role that owns the demo objects (owner's-rights SQL reads `INFERENCE_TABLE`, which requires model ownership):
+Then it runs `snow app deploy --project app --role ACCOUNTADMIN` (owner's-rights SQL reads `INFERENCE_TABLE`, which requires model ownership), waits for `RUNNING`, and calls every API route on the deployed URL with your PAT (`Authorization: Snowflake Token="..."`). Open the URL in a browser and sign in to Snowflake to use it; grant `USAGE ON APPLICATION SERVICE FRAUD_OFS_DEMO_DB.APP.FRAUD_COMMAND_CENTER` to share it.
 
-```bash
-snow app deploy --role ACCOUNTADMIN
-snow app open --print-only --role ACCOUNTADMIN
-```
-
-If the Gateway is ever re-created its hostname changes: update `FRAUD_CC_EGRESS_RULE` with the new host before redeploying.
+Re-run `deploy` after notebook 03 recreates the Gateway (its hostname and grants change) and before the egress ranges expire (the rule's comment has the date). `bash demo.sh teardown` drops the app and everything above.
 
 ## Pitfalls
 

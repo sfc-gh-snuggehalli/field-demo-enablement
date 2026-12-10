@@ -238,6 +238,18 @@ def set_traffic_split(session, v1_pct: int, v2_pct: int):
     """).collect()
 
 
+def get_traffic_split(session):
+    """Current Gateway weights as {'V1': pct, 'V2': pct}, read back from DESC GATEWAY."""
+    import re
+
+    rows = session.sql(f'DESC GATEWAY {cfg.DATABASE}.{cfg.ML_SCHEMA}.{cfg.GATEWAY_NAME}').collect()
+    spec = ' '.join(str(v) for v in rows[0].as_dict().values()) if rows else ''
+    split = {'V1': 0, 'V2': 0}
+    for svc, weight in re.findall(r'(\w+_V[12])!inference[\s\S]*?weight:\s*(\d+)', spec, re.I):
+        split['V1' if svc.upper().endswith('V1') else 'V2'] = int(weight)
+    return split
+
+
 def parse_query_response(data):
     """Map positional `results[i].features` onto `metadata.features[j].name`."""
     names = [f['name'] for f in (data.get('metadata') or {}).get('features', [])]

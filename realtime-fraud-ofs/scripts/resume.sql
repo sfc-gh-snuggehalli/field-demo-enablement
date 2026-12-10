@@ -1,11 +1,11 @@
--- Fraud detection OFS demo: bring everything back before a demo (allow ~5 minutes for the
--- services to report RUNNING). Then top up recent traffic so the 1h / 24h windows aren't
--- empty:   uv run python source_ofs/refresh_recent.py
+-- Fraud detection OFS demo: bring everything back before a demo (./demo.sh resume; allow ~5
+-- minutes for the services to report RUNNING). Then top up recent traffic so the 1h / 24h
+-- windows aren't empty: ./demo.sh refresh
 
 USE ROLE ACCOUNTADMIN;
 
-ALTER COMPUTE POOL IF EXISTS ML_INFERENCE_POOL RESUME;
-ALTER COMPUTE POOL IF EXISTS ML_TRAINING_POOL RESUME;
+ALTER COMPUTE POOL IF EXISTS FRAUD_OFS_INFERENCE_POOL RESUME;
+ALTER COMPUTE POOL IF EXISTS FRAUD_OFS_TRAINING_POOL RESUME;
 
 ALTER SERVICE IF EXISTS FRAUD_OFS_DEMO_DB.ML_PIPELINE.FRAUD_OFS_SVC_V1 RESUME;
 ALTER SERVICE IF EXISTS FRAUD_OFS_DEMO_DB.ML_PIPELINE.FRAUD_OFS_SVC_V2 RESUME;
