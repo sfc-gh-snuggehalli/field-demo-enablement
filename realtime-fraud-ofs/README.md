@@ -39,14 +39,14 @@ decisioning on fresh features.
 | `presentations/realtime-fraud-ofs.html` | Slide deck (14 slides) |
 | `presentations/realtime-fraud-ofs-speaker-notes.md` | Per-slide speaker notes with talking points, presenter notes, and references |
 | `demo_script.md` | Timed run of show for the live talk: pre-flight, segments, cuts, recovery, Q&A |
-| `demo.sh` | One script for setup, build, scoring, the app and its smoke test, App Runtime deploy, suspend/resume, refresh and teardown |
+| `demo.sh` | One script for setup, build, scoring, the app and its smoke test, App Runtime deploy, suspend/resume, refresh, light teardown/restore and full teardown |
 | `pyproject.toml`, `uv.lock` | Local Python environment (notebooks, Feature Store SDK, Snowflake CLI), managed by uv |
 | `notebooks_ofs/00`–`05` | Setup → feature views → V1/V2 training (ML Jobs) → services and Gateway → monitors and A/B replay → in-region benchmark; a CHECK per section |
 | `source_ofs/` | Config (`demo_config.py`), synthetic data, OFS REST client, `setup_infra.py`, training, HPO and benchmark jobs |
 | `simulator_ofs/` | CLI: score one transaction, stream-ingest events, load test |
 | `scripts/smoke_app.py` | Headless check of every app API route, locally or on the deployed URL |
 | `scripts/app_runtime_access.sql` | The deployed app's service user, egress integration and network policy (`demo.sh deploy` runs it) |
-| `scripts/suspend.sql`, `resume.sql`, `teardown.sql` | Pause compute between demos, bring it back, or remove everything |
+| `scripts/suspend.sql`, `resume.sql`, `teardown.sql` | Pause compute between demos (also the first half of a light teardown), bring it back, or remove everything |
 | `app/` | Fraud Command Center: Next.js app for Snowflake App Runtime, `app.yml`, persona configs |
 
 ## Hands-On Lab
@@ -74,7 +74,9 @@ bash demo.sh score --suspicious --ingest          # one decision from this machi
 bash demo.sh smoke                                # every app API route against the live objects (~2 min)
 bash demo.sh app                                  # http://localhost:3417/?persona=deposits
 bash demo.sh deploy --yes                         # the app on Snowflake App Runtime, then a smoke test of its URL (~6 min)
-bash demo.sh suspend                              # between demos; resume + refresh before the next one
+bash demo.sh suspend                              # between demos this week; resume + refresh before the next one
+bash demo.sh teardown --light --yes               # not demoing for a while: stop all hourly billing, keep data, models and app
+bash demo.sh restore                              # bring a light teardown back (~15 min)
 bash demo.sh teardown --yes                       # drop everything
 ```
 
@@ -99,7 +101,8 @@ Set up the real-time fraud detection demo in the realtime-fraud-ofs folder on my
    to .logs/). If it seems stuck on sign-in, tell me to finish the browser sign-in, then re-run
    the same command. If the PAT sign-in is refused, tell me to connect to a network my account's
    network policy allows (for example, VPN), then re-run.
-4. When setup prints Done, tell me the online service now bills every hour until teardown, and
+4. When setup prints Done, tell me the online service now bills every hour until a teardown (light
+   or full), and
    ask before running bash demo.sh build --yes (about 25 minutes, ML Jobs and two SPCS
    services). Run it in the background and show me every CHECK line when it finishes.
 5. Then run bash demo.sh score --suspicious and bash demo.sh smoke, and show me the verdict,
@@ -204,13 +207,24 @@ Every figure is printed by a CHECK line, the registry, `LATENCY_BENCHMARK`, or `
 
 | Command | Does |
 |---|---|
-| `bash demo.sh suspend` | suspends services, the app, monitors, feature-view refreshes, pools and the warehouse |
+| `bash demo.sh suspend` | suspends services, monitors, feature-view refreshes, pools and the warehouse (the app is serverless and idles out on its own) |
 | `bash demo.sh resume` | brings it all back (allow about 5 minutes) |
 | `bash demo.sh refresh --hours 6` | appends a few hours of fresh traffic so the 1h / 24h windows aren't empty on demo day |
-| `bash demo.sh teardown --yes` | drops the feature views and online service, then the app and its identity, the database, pools, warehouse and roles, and revokes the PAT |
+| `bash demo.sh teardown --light --yes` | light teardown: `suspend`, then drops the online service and its feature views and stream source. Keeps the database, data, trained models, model services, Gateway, monitors, the deployed app and its identity, PATs and `.env` |
+| `bash demo.sh restore` | brings a light teardown back: reissues the PATs if they expire within a day, re-creates the online service (~10 min), resumes, re-registers the feature views (notebook 01), re-points the deployed app's egress at the new online service hosts, appends 6 hours of traffic and scores one decision |
+| `bash demo.sh teardown --yes` | full teardown: drops the feature views and online service, then the app and its identity, the database, pools, warehouse and roles, and revokes the PAT |
 
-The **online service bills every hour it exists** (it cannot be suspended). Tear down if the next demo
-is days away; a fresh `setup` and `build` takes about 35 minutes.
+The **online service bills every hour it exists** (it cannot be suspended), so `suspend` alone still
+bills. Pick by the gap to the next demo:
+
+| Next demo | Run | Still bills | To come back |
+|---|---|---|---|
+| This week | `suspend` | the online service, hourly | `resume`, then `refresh --hours 6` (~5 min) |
+| Weeks away | `teardown --light --yes` | storage only, plus the app while someone opens it | `restore` (~15 min; skips data generation and V1/V2 training) |
+| Done for good | `teardown --yes` | nothing | `setup` and `build` (~35 min) |
+
+After `restore`, run `bash demo.sh smoke` (or `smoke --url <deployed app URL>`). The PATs last 7
+days; `restore` reissues them when they are due, and `bash demo.sh pat` does it on demand.
 
 ## Known gotchas (GA, `snowflake-ml-python` 2.12)
 
@@ -245,6 +259,10 @@ is days away; a fresh `setup` and `build` takes about 35 minutes.
   need the score column quoted: `'"output_feature_1"'`.
 - **Suspend, don't `STOP ALL`.** `ALTER COMPUTE POOL ... STOP ALL` drops the services in the pool;
   `scripts/suspend.sql` suspends them so `resume` can bring them back.
+- **A serverless App Runtime app can't be suspended** (error 094531). It auto-suspends after an hour
+  idle, so `suspend` leaves it alone.
+- **A re-created online service has new hostnames.** The deployed app's egress rule is built from
+  them, so `restore` re-runs `scripts/app_runtime_access.sql`; without that the app can't reach it.
 - **The deployed app needs a PAT from Snowflake's egress ranges.** The OFS REST APIs and the Gateway
   refuse the App Runtime session token, so `deploy` gives a service user a PAT (in a secret) and a
   user-level network policy that adds `SYSTEM$GET_SNOWFLAKE_EGRESS_IP_RANGES` to the account's allowed

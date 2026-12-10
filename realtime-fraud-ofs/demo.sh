@@ -21,9 +21,15 @@
 #   ./demo.sh resume     bring them back (allow about 5 minutes), then run ./demo.sh refresh
 #   ./demo.sh notebook   open the notebooks in JupyterLab
 #   ./demo.sh pat        reissue the demo PATs, yours and the deployed app's (they last 7 days)
-#   ./demo.sh teardown [-c <conn>] [--yes]   drop the online service, then everything else including
-#                        the deployed app (scripts/teardown.sql); revoke the demo PAT, delete the PAT
-#                        files and .env
+#   ./demo.sh teardown --light [--yes]   park the demo for weeks: suspend (as above), then drop the
+#                        online service and its feature views, the one thing that bills while
+#                        suspended. Data, models, services, Gateway, monitors, app and PATs stay.
+#   ./demo.sh restore    bring a light teardown back (about 15 minutes): reissue PATs if due, recreate
+#                        the online service, resume, re-register feature views (notebook 01),
+#                        refresh the app's egress, refresh traffic, score one decision
+#   ./demo.sh teardown [-c <conn>] [--yes]   full teardown: drop the online service, then everything
+#                        else including the deployed app (scripts/teardown.sql); revoke the demo PAT,
+#                        delete the PAT files and .env. The next run is setup + build (~35 minutes)
 #
 # Under an agent (Cortex Code), in CI, or without a terminal, nothing prompts: pass -c, plus -p or
 # --create-pat if there is no PAT file yet, and --yes for build, deploy and teardown.
@@ -56,7 +62,7 @@ cd "$HERE"
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33mWARNING:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,32p' "$HERE/demo.sh"; }
+usage() { sed -n '2,38p' "$HERE/demo.sh"; }
 
 # Prompt a person at a terminal; otherwise stop and name the flag that answers it.
 # Agent shells (Cortex Code sets COCO_AGENT) and CI can have a TTY nobody types in.
@@ -258,12 +264,13 @@ cmd_setup() {
 
   step "Done"
   cat <<EOF
-The online service bills every hour it exists (it cannot be suspended); ./demo.sh teardown drops it.
+The online service bills every hour it exists (it cannot be suspended); ./demo.sh teardown --light
+drops it and keeps everything else, ./demo.sh teardown drops everything.
 Next:
   ./demo.sh build --yes   # notebooks 00-05 headless: features, V1/V2, services, Gateway, monitors (~25 min)
   ./demo.sh score --suspicious
   ./demo.sh app           # Fraud Command Center at http://localhost:3417/?persona=deposits
-Teardown: ./demo.sh teardown
+Between demos: ./demo.sh teardown --light, then ./demo.sh restore. For good: ./demo.sh teardown
 EOF
 }
 
@@ -430,18 +437,74 @@ cmd_deploy() {
   echo "Fraud Command Center: $url/?persona=deposits"
 }
 
+# Light teardown: everything that bills stops, everything slow to rebuild (data, trained models,
+# services, Gateway, monitors, the deployed app and its identity, PATs, .env) stays. Dropping the
+# online service deletes the feature views and stream source; restore re-registers them.
+cmd_teardown_light() {
+  local yes="$1" ok=""
+  if [[ $yes -eq 0 ]]; then
+    ask ok "Suspend the demo and drop the online service and its feature views on '$CONN' (data, models, Gateway and app stay)? [y/N] " \
+      "Light teardown suspends the demo and drops the online service and its feature views on '$CONN'. Pass --yes to confirm."
+    [[ "$ok" =~ ^[Yy]$ ]] || exit 0
+  fi
+  export FRAUD_OFS_CONNECTION="$CONN"
+  step "Suspending (scripts/suspend.sql)"; sql_file scripts/suspend.sql
+  step "Dropping the online service and its feature views (source_ofs/setup_infra.py --drop-online-service)"
+  run python source_ofs/setup_infra.py --drop-online-service \
+    || die "Could not drop the online service. Fix the error above and re-run, or drop it in Snowsight (AI & ML > Features)."
+  cat <<EOF
+Light teardown complete. Nothing bills hourly now except the app while someone uses it (it idles
+out after an hour); storage bills at storage rates.
+Bring it back: ./demo.sh restore (about 15 minutes). Remove everything: ./demo.sh teardown --yes
+EOF
+}
+
+cmd_restore() {
+  local left
+  if [[ "${PAT_EXPIRES_AT:-}" =~ ^[0-9]+$ ]]; then
+    left=$(( PAT_EXPIRES_AT - $(date +%s) ))
+    if (( left < 86400 )); then
+      step "Your PAT expires within a day (or has expired): reissuing it and the app's"
+      cmd_pat; load_env
+    fi
+  fi
+  need_pat
+  export FRAUD_OFS_CONNECTION="$CONN"
+  step "Online service (source_ofs/setup_infra.py; ~10 min when it has to be created)"
+  run python source_ofs/setup_infra.py
+  step "Resuming pools, services, monitors and refreshes (scripts/resume.sql)"; sql_file scripts/resume.sql
+  step "Re-registering the feature views and stream source (notebook 01)"
+  cmd_build --yes 01
+  if user_exists "$APP_USER"; then
+    # The recreated online service has new hostnames; the app's egress rule is built from them.
+    step "Pointing the deployed app's egress at the new online service (scripts/app_runtime_access.sql)"
+    sql_file scripts/app_runtime_access.sql
+  fi
+  step "Fresh traffic for the 1h / 24h windows (source_ofs/refresh_recent.py)"
+  run python source_ofs/refresh_recent.py --hours 6
+  step "One decision end to end: online features -> Gateway -> verdict"
+  run python simulator_ofs/predict.py --suspicious
+  cat <<EOF
+Restored. Allow two minutes for the tiled view to pick up the new traffic, then:
+  ./demo.sh smoke              # or: ./demo.sh smoke --url <deployed app URL>
+  ./demo.sh app
+EOF
+}
+
 cmd_teardown() {
-  local yes=0 ok="" status
+  local yes=0 ok="" status light=0
   CONN=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       -c|--connection) CONN="$2"; shift 2 ;;
       -y|--yes)        yes=1; shift ;;
+      --light)         light=1; shift ;;
       *) die "Unknown option for teardown: $1" ;;
     esac
   done
   if [[ -z "$CONN" && -f "$ENV_FILE" ]]; then load_env; fi
   pick_connection
+  if [[ $light -eq 1 ]]; then cmd_teardown_light "$yes"; return; fi
   if [[ $yes -eq 0 ]]; then
     ask ok "Drop the online service, $DATABASE, its pools, warehouse, roles and the demo PAT on '$CONN'? [y/N] " \
       "Teardown drops the online service, $DATABASE and its account-level objects on '$CONN'. Pass --yes to confirm."
@@ -479,11 +542,12 @@ case "$sub" in
   deploy)   need_uv; load_env; cmd_deploy "$@" ;;
   refresh)  need_uv; load_env; need_pat; run python source_ofs/refresh_recent.py "$@" ;;
   suspend)  need_uv; load_env; step "Suspending (scripts/suspend.sql)"; sql_file scripts/suspend.sql
-            echo "The online service still bills hourly; ./demo.sh teardown drops it." ;;
+            echo "The online service still bills hourly; ./demo.sh teardown --light drops it and keeps the rest." ;;
   resume)   need_uv; load_env; step "Resuming (scripts/resume.sql)"; sql_file scripts/resume.sql
             echo "Allow about 5 minutes for the services, then run ./demo.sh refresh." ;;
   notebook) need_uv; load_env; run jupyter lab notebooks_ofs/ "$@" ;;
   pat)      need_uv; cmd_pat "$@" ;;
+  restore)  need_uv; load_env; cmd_restore ;;
   teardown) need_uv; cmd_teardown "$@" ;;
   *) usage; die "Unknown command: $sub" ;;
 esac

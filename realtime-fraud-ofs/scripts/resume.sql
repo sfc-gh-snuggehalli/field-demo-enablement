@@ -1,5 +1,6 @@
 -- Fraud detection OFS demo: bring everything back before a demo (./demo.sh resume; allow ~5
--- minutes for the services to report RUNNING). Then top up recent traffic so the 1h / 24h
+-- minutes for the services to report RUNNING). After a light teardown use ./demo.sh restore, which
+-- also re-creates the online service and runs this. Then top up recent traffic so the 1h / 24h
 -- windows aren't empty: ./demo.sh refresh
 
 USE ROLE ACCOUNTADMIN;
@@ -9,7 +10,6 @@ ALTER COMPUTE POOL IF EXISTS FRAUD_OFS_TRAINING_POOL RESUME;
 
 ALTER SERVICE IF EXISTS FRAUD_OFS_DEMO_DB.ML_PIPELINE.FRAUD_OFS_SVC_V1 RESUME;
 ALTER SERVICE IF EXISTS FRAUD_OFS_DEMO_DB.ML_PIPELINE.FRAUD_OFS_SVC_V2 RESUME;
-ALTER APPLICATION SERVICE IF EXISTS FRAUD_OFS_DEMO_DB.APP.FRAUD_COMMAND_CENTER RESUME;
 
 ALTER DYNAMIC TABLE IF EXISTS FRAUD_OFS_DEMO_DB.FEATURE_STORE."CUSTOMER_PROFILE_FEATURES$V1" RESUME;
 ALTER DYNAMIC TABLE IF EXISTS FRAUD_OFS_DEMO_DB.FEATURE_STORE."CUSTOMER_TXN_AGG$V1" RESUME;

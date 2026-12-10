@@ -347,7 +347,7 @@ transaction feed and the Gateway A/B rollout. Generic brand; persona JSON files 
 | `presentations/realtime-fraud-ofs.html` | Slide deck (14 slides) |
 | `presentations/realtime-fraud-ofs-speaker-notes.md` | Speaker notes |
 | `demo_script.md` | 25-minute run of show |
-| `demo.sh`, `pyproject.toml`, `uv.lock` | Setup (PAT, online service), headless build, scoring, app and smoke test, App Runtime deploy, suspend/resume, refresh and teardown |
+| `demo.sh`, `pyproject.toml`, `uv.lock` | Setup (PAT, online service), headless build, scoring, app and smoke test, App Runtime deploy, suspend/resume, refresh, light teardown/restore and full teardown |
 | `notebooks_ofs/00`–`05` | Setup → feature views (batch + stream) → training and HPO (ML Jobs) → Gateway deploy → monitors and A/B replay → latency benchmark; a CHECK per section |
 | `source_ofs/` | Config, synthetic data generator, OFS REST client, infra setup, training, HPO, benchmark job |
 | `simulator_ofs/` | CLI: score one transaction, stream-ingest events, load test |

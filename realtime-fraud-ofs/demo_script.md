@@ -17,6 +17,7 @@ How to read the beats: **Say** is spoken (paraphrase freely), **Do** is a click 
 - `bash demo.sh build --yes` has run on the demo account and every CHECK line passed (README, Quick start). `bash demo.sh smoke` prints 7/7.
 - Rehearse once end to end, and screenshot each expected result: the Decide view for a risky customer (DECLINE), the same customer after the burst, the Rollout view at 90/10, the Monitor view, the registry metrics in Snowsight, and the `LATENCY_BENCHMARK` rows. They are your fallback if the network or a live call fails.
 - If the demo was suspended: `bash demo.sh resume` (about 5 minutes), then `bash demo.sh refresh --hours 6` so the 1h and 24h windows reflect now.
+- If it had a light teardown (`teardown --light`): `bash demo.sh restore` instead (about 15 minutes). It re-creates the online service, re-registers the feature views, re-points the deployed app, refreshes traffic and reissues the PATs if they are due.
 - `bash demo.sh pat` if the PAT expires within a day (setup prints its expiry; it lasts 7 days).
 
 ### 30 minutes before
@@ -165,5 +166,6 @@ That brings the talk to about 15 minutes. Never cut segment 2. It is the only mo
 ## After the talk
 
 - `bash demo.sh suspend` if you'll demo again this week; the online service keeps billing.
+- `bash demo.sh teardown --light --yes` if the next demo is weeks away: it stops every hourly charge and keeps the data, models and app; `bash demo.sh restore` brings it back.
 - Share the deck link and the repo folder; the README's "Set up with Cortex Code" prompt sets it up from scratch.
 - When you're done with the demo for good: `bash demo.sh teardown --yes`.

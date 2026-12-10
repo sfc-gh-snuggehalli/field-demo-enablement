@@ -1,6 +1,7 @@
 -- Fraud Command Center on Snowflake App Runtime: the identity and egress the deployed app needs.
 -- ./demo.sh deploy runs this (as ACCOUNTADMIN, after build); safe to re-run, and re-run it after
--- notebook 03 recreates the Gateway (new hostname) or before the egress ranges expire.
+-- notebook 03 recreates the Gateway (new hostname) or before the egress ranges expire. ./demo.sh
+-- restore re-runs it because a re-created online service has new hostnames.
 --
 -- Why: the Online Feature Store REST APIs and the Gateway accept only a PAT or a key-pair JWT, not
 -- the app's session token. So the app reads a PAT from a secret and calls the public endpoints
