@@ -45,6 +45,7 @@ module: run `./setup.sh`, then `cd app && npm run dev`.
 | Context Engineering and Agent Orchestration | Data & analytics leaders, analytics engineers, AI platform teams | Presentation + Hands-on Lab + App | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/context-agent-orchestration/presentations/context-agent-orchestration.html) |
 | Document Triage with Snowflake Decision: Read Free, Decide Cheap, Parse Only What Matters | Data & AI engineers, document-processing architects & SEs sizing large document runs | Presentation + Hands-on Lab | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/document-triage-decision/presentations/document-triage-decision.html) |
 | Real-Time Fraud Detection: Online Feature Store → Gateway A/B → Command Center App | ML engineers, fraud/risk platform teams & SEs showing sub-30 ms decisions | Presentation + Hands-on Lab + App | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/realtime-fraud-ofs/presentations/realtime-fraud-ofs.html) |
+| One Agent, Every Department: RBAC for Cortex Agents | Data platform, security & governance teams, AI teams building assistants | Presentation + Hands-on Lab + Replay Report | [View](https://sfc-gh-snuggehalli.github.io/field-demo-enablement/agent-rbac-data-products/presentations/agent-rbac-data-products.html) |
 <!-- MODULE_TABLE_END -->
 
 ---
@@ -354,6 +355,28 @@ transaction feed and the Gateway A/B rollout. Generic brand; persona JSON files 
 | `app/`, `scripts/smoke_app.py` | Sentinel Fraud Command Center: Next.js App Runtime app, `app.yml`, persona configs; headless route check |
 | `scripts/suspend.sql`, `resume.sql`, `teardown.sql` | Pause compute between demos, bring it back, or remove everything |
 
+### One Agent, Every Department: RBAC for Cortex Agents
+
+**Location:** `agent-rbac-data-products/`
+
+One Cortex Agent serves every department of a layered platform (governed core, certified reference, a data product
+per department). Grants decide which Analyst tools each caller keeps (warning 399569 for the rest), the generated SQL
+runs on the caller's privileges and names the department's views, and core row access and masking follow the caller
+through every path, including secondary roles. An external assistant app reaches the same agent over REST or a
+managed MCP server with each person's own identity. A replay report (architecture, 13 recorded scenarios, role
+model, live runs) shows every path.
+
+| File | Description |
+|------|-------------|
+| `presentations/agent-rbac-data-products.html` | Slide deck (16 slides) |
+| `presentations/agent-rbac-data-products-speaker-notes.md` | Speaker notes |
+| `demo_script.md` | 25-minute run of show |
+| `report/index.html` | Replay report: architecture, live replay, role model, security checks, best practices |
+| `demo.sh` | Setup, build, record, live runs, teardown (OAuth connection, persona key pairs) |
+| `lab/bootstrap.sql`, `lab/setup.sql` | Account-level roles and users; layers, policies, semantic views, agents, MCP server |
+| `lab/agent-rbac-lab.ipynb` | Hands-on lab notebook (11 sections, each ending in a CHECK) |
+| `lab/cleanup.sql` | Tear everything down to start fresh |
+
 <!-- MODULE_SECTIONS_END -->
 
 ---
@@ -583,6 +606,16 @@ field-demo-enablement/
 │   ├── source_ofs/, simulator_ofs/
 │   ├── scripts/                 # smoke_app.py, suspend.sql, resume.sql, teardown.sql
 │   └── app/                     # Sentinel Fraud Command Center (Next.js for App Runtime)
+├── agent-rbac-data-products/    # One agent for every department: RBAC, data products, REST + MCP, replay report
+│   ├── README.md
+│   ├── demo_script.md
+│   ├── demo.sh
+│   ├── pyproject.toml, uv.lock
+│   ├── presentations/
+│   │   ├── agent-rbac-data-products.html
+│   │   └── agent-rbac-data-products-speaker-notes.md
+│   ├── report/                  # index.html, app.js, styles.css, data.js (recorded runs)
+│   └── lab/                     # bootstrap.sql, setup.sql, cleanup.sql, notebook, recorder, live server
 <!-- REPO_TREE_END -->
 ```
 

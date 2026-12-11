@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Agent, Every Department: RBAC for Cortex Agents</title>
+<link rel="stylesheet" href="styles.css?v=5">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">SF</span>One Agent, Every Department</div>
+  <nav class="tabs" id="tabs">
+    <a href="#overview">Overview</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#replay">Live replay</a>
+    <a href="#roles">Role model</a>
+    <a href="#checks">Security checks</a>
+    <a href="#practices">Best practices</a>
+    <a href="#deploy">Deploy</a>
+  </nav>
+</header>
+<main>
+
+<!-- ───────────────────────────── Overview ───────────────────────────── -->
+<section class="page" id="pg-overview">
+  <div class="eyebrow">Reference solution · validated end to end</div>
+  <h1>One Cortex Agent for every department, governed by Snowflake RBAC</h1>
+  <p class="lead">Basinview Energy (fictional) runs a layered data platform: a governed core that no end user can read,
+    certified reference data for everyone, and a data product per department. Every department asks the same agent,
+    from Snowsight or from an external assistant app. Snowflake decides which tools, rows and columns each person
+    gets, using the grants and policies already on the data. No per-department agent copies.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>The problem</h3>
+      <p>Departments see the same core tables through their own views, with row and column security on the core. A
+        shared agent raises three questions: can one agent return only department data without adding new row
+        security, can the SQL it shows name the department view instead of the core table, and why did an agent once
+        reach a core table its user could not query?</p>
+      <h3 style="margin-top:14px">The approach</h3>
+      <ol>
+        <li><b>Semantic views are data products.</b> Each department's semantic view sits on that department's
+          secure views, not on the core tables.</li>
+        <li><b>One agent, one tool per data product.</b> With <code>tool_not_accessible: accept</code>, Snowflake drops
+          the tools a caller can't use and answers with the rest. The same holds one level up: a profile routes to
+          domain agents, and a domain agent the caller can't use is dropped before routing.</li>
+        <li><b>Caller's rights all the way down.</b> The SQL an Analyst tool generates runs as the caller. Core row
+          access and masking evaluate the caller's active roles.</li>
+        <li><b>Per-person identity from external apps.</b> The app passes each user's token through (External OAuth)
+          to the REST API or a managed MCP server. No shared service account.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>What each control is, and where it's enforced</h3>
+      <table class="t">
+        <tr><th>Control</th><th>Enforced by</th></tr>
+        <tr><td>Who can call the agent</td><td>USAGE on the agent (database role <code>BASINVIEW_AI.AGENT_USER</code>)</td></tr>
+        <tr><td>Which department tools a caller gets</td><td>SELECT on each tool's semantic view, checked before planning (399569 warning)</td></tr>
+        <tr><td>Which domain agents a profile may route to</td><td>USAGE on each domain agent, checked before routing (399569 warning)</td></tr>
+        <tr><td>Which objects the generated SQL may read</td><td>The caller's grants on the semantic view's base objects</td></tr>
+        <tr><td>What the department sees of the core</td><td>Secure data product views (column and filter scope)</td></tr>
+        <tr><td>Which rows</td><td>Row access policy on the core, <code>IS_ROLE_IN_SESSION</code> + entitlement table</td></tr>
+        <tr><td>Which values</td><td>Tag-based masking on commercial columns</td></tr>
+        <tr><td>Which roles are active</td><td><code>DEFAULT_SECONDARY_ROLES</code>, token role scope</td></tr>
+        <tr><td>Who did what</td><td>QUERY_HISTORY (user, role, agent type), ACCESS_HISTORY (base objects)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <h2>At a glance</h2>
+  <div class="diagram"><svg class="arch" id="heroSvg"></svg></div>
+  <p class="muted" style="margin-top:10px"><a href="#replay">Watch it run →</a> &nbsp; <a href="#architecture">Explore each component →</a></p>
+</section>
+
+<!-- ─────────────────────────── Architecture ─────────────────────────── -->
+<section class="page" id="pg-architecture">
+  <div class="eyebrow">Architecture</div>
+  <h1>From a person's question to a governed row</h1>
+  <p class="lead">Select any component to see the objects, grants and rules behind it. Everything to the right of the
+    enforcement boundary holds even if the external app or the model gets something wrong.</p>
+  <div class="arch-layout">
+    <div class="diagram"><svg class="arch" id="archSvg"></svg></div>
+    <div class="card detail" id="archDetail"></div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── Live replay ─────────────────────────── -->
+<section class="page" id="pg-replay">
+  <div class="eyebrow" id="replayEyebrow">Interactive demo · recorded from a real run</div>
+  <h1>Live replay</h1>
+  <p class="lead" id="replayLead">Every request, warning, SQL statement, row and role below was captured from the
+    validated deployment. Pick a scenario and press <code>Play</code>, or step with <code>←</code> <code>→</code>.
+    <code>Space</code> plays and pauses, <code>Home</code> goes to step 1, <code>F</code> toggles full screen,
+    <code>A</code> plays every scenario in turn.</p>
+  <div class="replay" id="replayRoot">
+    <aside class="left" id="scenList"></aside>
+      <div class="card stage">
+        <div class="controls">
+          <button id="firstBtn" title="Home">⏮ Step 1</button>
+          <button id="prevBtn" title="Left arrow">← Back</button>
+          <button id="playBtn" class="primary" title="Space">Play</button>
+          <button id="nextBtn" title="Right arrow">Step →</button>
+          <select id="speed"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="0.6">0.6×</option></select>
+          <div class="prog"><div id="prog"></div></div>
+          <span class="muted" id="stepCount">0 / 0</span>
+          <button id="autoBtn" title="A">↻ Auto-run</button>
+          <button id="fullBtn" title="F">Full screen</button>
+          <button id="liveBtn" class="live" hidden>● Run live</button>
+        </div>
+        <div class="diagram"><svg class="arch" id="replaySvg"></svg></div>
+      </div>
+      <div class="card stepcard" id="stepCard"></div>
+    <aside class="side">
+      <div class="card"><h3>Conversation</h3><div class="chat" id="chat"></div></div>
+      <div class="card" style="margin-top:16px"><h3>Trace</h3><div class="trace" id="trace"></div>
+        <div class="legend"><span><i style="background:#4a6a99"></i>request</span><span><i style="background:var(--primary)"></i>tool</span>
+          <span><i style="background:var(--green)"></i>SQL</span><span><i style="background:var(--red)"></i>denied</span></div></div>
+      <div class="card" style="margin-top:16px"><h3>Expected vs actual</h3><div class="checks" id="checksBox"></div></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ─────────────────────────── Role model ─────────────────────────── -->
+<section class="page" id="pg-roles">
+  <div class="eyebrow">Role model · read from the account at record time</div>
+  <h1>Users, functional roles, access roles</h1>
+  <p class="lead">People get functional account roles. Functional roles get database roles (access roles), one per
+    layer. Database roles hold the object grants. Owner roles own objects and are never granted to people. Select a
+    role to trace its path.</p>
+  <svg class="roles" id="rolesSvg"></svg>
+  <div class="card" style="margin-top:16px" id="roleDetail"><span class="muted">Select a role or database role.</span></div>
+</section>
+
+<!-- ─────────────────────────── Security checks ─────────────────────────── -->
+<section class="page" id="pg-checks">
+  <div class="eyebrow">Security checks</div>
+  <h1>Every scenario, expected vs actual</h1>
+  <p class="lead">The recorder fails if any scenario's outcome differs from what is expected, so this table shows
+    only outcomes the account actually produced.</p>
+  <div class="card"><table class="t" id="checksTable"></table></div>
+</section>
+
+<!-- ─────────────────────────── Best practices ─────────────────────────── -->
+<section class="page" id="pg-practices">
+  <div class="eyebrow">Best practices</div>
+  <h1>Governing agents with RBAC</h1>
+  <div class="grid3">
+    <div class="card practice"><h3>1. Treat a semantic view as a data product</h3>
+      <p>Build each department's semantic view on that department's secure views, in its own database. The SQL the
+        agent shows names those views, and the department needs no grant on the core.</p></div>
+    <div class="card practice"><h3>2. One agent, one tool per data product</h3>
+      <p>Keep <code>tool_not_accessible: accept</code> (the default). Grants decide which tools each caller gets.
+        Use <code>reject</code> only when a run must fail without every tool.</p></div>
+    <div class="card practice"><h3>3. A semantic view grant is not a table grant</h3>
+      <p>Through an agent, the generated SQL runs on the caller's privileges against the semantic view's base
+        objects. Granting SELECT on a core-backed semantic view does not open the core tables.</p></div>
+    <div class="card practice"><h3>4. Watch secondary roles</h3>
+      <p>With <code>DEFAULT_SECONDARY_ROLES = ('ALL')</code> every role a user holds is active for the agent. Set
+        <code>()</code> for agent users, or use role-scoped tokens, when the selected role should be the limit.</p></div>
+    <div class="card practice"><h3>5. Write policies for the whole session</h3>
+      <p>Use <code>IS_ROLE_IN_SESSION</code> with an entitlement table, deny by default, and avoid
+        <code>CASE</code> chains on <code>CURRENT_ROLE()</code>. Put masking on tags on base columns.</p></div>
+    <div class="card practice"><h3>6. Pass the person through</h3>
+      <p>External apps should forward each user's own token (External OAuth) to the REST API or a managed MCP server
+        that exposes only the agent. A shared service account collapses everyone into one role.</p></div>
+    <div class="card practice"><h3>7. Database roles as access roles</h3>
+      <p>One access role per layer (<code>CONSUMER</code>, <code>CORE_READER</code>), granted to functional roles.
+        Managed-access schemas, owner roles that nobody signs in with, nothing granted to PUBLIC.</p></div>
+    <div class="card practice"><h3>8. Test as the persona</h3>
+      <p>An admin session sees through every policy. Validate as each persona's own user and role, and check
+        QUERY_HISTORY for the role that actually ran.</p></div>
+    <div class="card practice"><h3>9. Re-grant on replace</h3>
+      <p><code>CREATE OR REPLACE</code> on an agent, semantic view or MCP server drops its grants. Keep the grants in
+        the same deploy script.</p></div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── Deploy ─────────────────────────── -->
+<section class="page" id="pg-deploy">
+  <div class="eyebrow">Deploy</div>
+  <h1>Run it in your account</h1>
+  <div class="grid2">
+    <div class="card"><h3>From a terminal</h3>
+      <div class="cmd">./demo.sh setup -c &lt;oauth-connection&gt;   # roles, layers, policies, agents, MCP, persona keys
+./demo.sh build --yes                     # lab notebook, prints CHECK lines
+./demo.sh record --yes                    # replay scenarios -> report/data.js
+./demo.sh live                            # this report with live runs
+./demo.sh ask omar "What was oil production by basin in October 2026?"
+./demo.sh teardown --yes</div></div>
+    <div class="card"><h3>With Cortex Code</h3>
+      <div class="cmd">Set up the agent-rbac-data-products demo in this repo. Run
+./demo.sh setup -c &lt;connection&gt; &lt;/dev/null, then ask me before
+./demo.sh build --yes and ./demo.sh record --yes, and show me the CHECK lines.
+Do not run teardown unless I ask.</div>
+      <p class="muted">See the module README for the OAuth connection entry and the External OAuth template.</p></div>
+  </div>
+</section>
+
+</main>
+<footer id="foot">Basinview Energy and every person in this report are fictional.</footer>
+<script src="data.js?v=5"></script>
+<script src="app.js?v=5"></script>
+</body>
+</html>

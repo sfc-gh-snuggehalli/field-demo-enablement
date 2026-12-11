@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>One Agent, Every Department: RBAC for Cortex Agents</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    :root {
+      --bg: #0F1B2D;
+      --sidebar-bg: #1B2A4A;
+      --primary: #29B5E8;
+      --accent: #7C3AED;
+      --text: #E2E8F0;
+      --text-muted: #94A3B8;
+      --card-bg: #162236;
+      --border: #2D4A6F;
+      --green: #10B981;
+      --orange: #F59E0B;
+      --red: #EF4444;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      z-index: 1000;
+      transition: width 0.1s;
+    }
+
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 260px;
+      height: 100vh;
+      background: var(--sidebar-bg);
+      padding: 2rem 1.5rem;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+      z-index: 100;
+    }
+
+    .sidebar h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 1.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .sidebar a {
+      display: block;
+      color: var(--text-muted);
+      text-decoration: none;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 0.25rem;
+      transition: all 0.2s;
+    }
+
+    .sidebar a:hover,
+    .sidebar a.active {
+      color: var(--text);
+      background: rgba(41, 181, 232, 0.1);
+    }
+
+    .sidebar a.active {
+      border-left: 3px solid var(--primary);
+      padding-left: calc(0.75rem - 3px);
+    }
+
+    .main {
+      margin-left: 260px;
+      padding: 0;
+    }
+
+    .slide {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 4rem 3rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .slide h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .slide h2 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+    }
+
+    .slide h3 {
+      font-size: 1.25rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .slide p {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      max-width: 700px;
+      text-align: center;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .stat-card .label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .card h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+
+    .card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      text-align: left;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 2rem 0;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: var(--card-bg);
+      color: var(--primary);
+      font-weight: 600;
+      padding: 0.75rem 1rem;
+      text-align: left;
+      border-bottom: 2px solid var(--border);
+    }
+
+    td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    tr:hover td {
+      background: rgba(41, 181, 232, 0.05);
+    }
+
+    .highlight-box {
+      background: rgba(41, 181, 232, 0.1);
+      border: 1px solid var(--primary);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .context-box {
+      background: rgba(124, 58, 237, 0.1);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .warning-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid var(--orange);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      width: 100%;
+    }
+
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: var(--green); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-orange { background: rgba(245, 158, 11, 0.15); color: var(--orange); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: var(--red); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-blue { background: rgba(41, 181, 232, 0.15); color: var(--primary); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .badge-purple { background: rgba(124, 58, 237, 0.15); color: var(--accent); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+
+    .slide ul {
+      list-style: none;
+      width: 100%;
+      max-width: 700px;
+    }
+
+    .slide ul li {
+      padding: 0.75rem 0;
+      padding-left: 1.5rem;
+      position: relative;
+      color: var(--text);
+      font-size: 1.05rem;
+    }
+
+    .slide ul li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    code {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.2rem 0.5rem;
+      font-size: 0.85rem;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      color: var(--primary);
+    }
+
+    pre {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      overflow-x: auto;
+      width: 100%;
+      margin: 1.5rem 0;
+      font-size: 0.85rem;
+      line-height: 1.7;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      color: var(--text);
+    }
+
+    pre .keyword { color: var(--accent); font-weight: 500; }
+    pre .string { color: var(--green); }
+    pre .comment { color: var(--text-muted); font-style: italic; }
+    pre .function { color: var(--primary); }
+
+    .flow-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin: 2rem 0;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .flow-step {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.5rem;
+      text-align: center;
+      min-width: 140px;
+    }
+
+    .flow-step.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 20px rgba(41, 181, 232, 0.2);
+    }
+
+    .flow-step .step-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .flow-step .step-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 0.25rem;
+    }
+
+    .flow-arrow {
+      color: var(--primary);
+      font-size: 1.5rem;
+      font-weight: 300;
+    }
+
+    /* Layered architecture diagram: vertical levels of nodes joined by arrows.
+       Use for system architecture (who talks to whom); use .flow-diagram for linear pipelines. */
+    .arch-diagram {
+      width: 100%;
+      max-width: 800px;
+      margin: 2rem auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .arch-diagram .level {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .arch-diagram .node {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1.25rem;
+      text-align: center;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    .arch-diagram .node-primary {
+      border-color: var(--primary);
+      box-shadow: 0 0 12px rgba(41, 181, 232, 0.2);
+    }
+
+    .arch-diagram .node-accent {
+      border-color: var(--accent);
+    }
+
+    .arch-diagram .arrow {
+      color: var(--text-muted);
+      font-size: 1.2rem;
+      margin: 0.5rem 0;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      width: 100%;
+      margin: 2rem 0;
+    }
+
+    .anim-fade {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .anim-fade.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; }
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .slide { padding: 2rem 1.5rem; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .github-link {
+      position: fixed;
+      top: 1rem;
+      right: 1.5rem;
+      z-index: 1000;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      transition: all 0.2s;
+    }
+    .github-link:hover {
+      color: var(--text);
+      border-color: var(--primary);
+    }
+    .github-link svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+  </style>
+</head>
+<body>
+  <a href="https://github.com/sfc-gh-snuggehalli/field-demo-enablement/tree/main/agent-rbac-data-products" class="github-link" target="_blank">
+    <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    GitHub
+  </a>
+  <div class="progress-bar"></div>
+  <nav class="sidebar">
+    <h2>Agent RBAC</h2>
+    <!-- NAV_LINKS_START -->
+    <a href="#hero">Overview</a>
+    <a href="#problem">The Problem</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#layers">Layers</a>
+    <a href="#roles">Role model</a>
+    <a href="#permission-flow">Permission flow</a>
+    <a href="#department-data">Department data</a>
+    <a href="#department-sql">Department SQL</a>
+    <a href="#core-backed">Core-backed views</a>
+    <a href="#policies">Policies</a>
+    <a href="#one-vs-many">One vs many agents</a>
+    <a href="#front-door">One front door</a>
+    <a href="#external-app">External app</a>
+    <a href="#replay">Live replay</a>
+    <a href="#practices">Best practices</a>
+    <a href="#closing">Next Steps</a>
+    <!-- NAV_LINKS_END -->
+  </nav>
+
+  <main class="main">
+
+    <!-- SLIDES_START -->
+
+    <section class="slide" id="hero">
+      <h1>One Agent, Every Department</h1>
+      <p>Role-based access control for Cortex Agents over a layered, governed data platform: one agent, department
+        data products, policies that follow the caller, and per-person access from external apps.</p>
+      <div class="stat-grid anim-fade" style="margin-top: 2rem;">
+        <div class="stat-card"><div class="value">1</div><div class="label">agent serves Finance, Operations and certified reference</div></div>
+        <div class="stat-card"><div class="value">0</div><div class="label">row access policies added for the agent</div></div>
+        <div class="stat-card"><div class="value">13 / 13</div><div class="label">access scenarios match on a real run</div></div>
+        <div class="stat-card"><div class="value">2</div><div class="label">ways in from an external app: REST and MCP</div></div>
+      </div>
+    </section>
+
+    <section class="slide" id="problem">
+      <h2>One platform, many departments, one agent?</h2>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>Same core, different audiences</h4><p>Departments read the same governed core tables through their own views. Row and column security live on the core, so two departments can see different rows of one table.</p></div>
+        <div class="card"><h4>Agent copies per department</h4><p>Building a separate agent for every department to keep data apart multiplies testing, versioning and drift for every change.</p></div>
+        <div class="card"><h4>SQL that names the core</h4><p>When an agent shows its SQL, people should see the department view they know, not a core table they have no access to.</p></div>
+        <div class="card"><h4>"The agent reached a table I can't query"</h4><p>A user without a grant on a core table saw an agent query it successfully. Is the agent bypassing RBAC?</p></div>
+      </div>
+      <div class="warning-box anim-fade" style="margin-top: 1.5rem;"><strong>Short answer:</strong> no. Every query the agent runs uses the caller's roles. The rest of this deck shows where each control sits and proves it as each person.</div>
+    </section>
+
+    <section class="slide" id="architecture">
+      <h2>Architecture</h2>
+      <h3>From a person's question to a governed row</h3>
+      <div class="arch-diagram anim-fade">
+        <div class="level">
+          <div class="node">People (Finance, Operations North/South, contractor)</div>
+          <div class="node">External assistant app (passes the user's token through)</div>
+          <div class="node">Snowsight / CoWork</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-accent">Agents REST API</div>
+          <div class="node node-accent">Managed MCP server FIELD_OPS_MCP (agent only)</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-primary"><strong>FIELD_OPS_ASSISTANT</strong> · tool access check (tool_not_accessible: accept)</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-accent">SV_FINANCE</div>
+          <div class="node node-accent">SV_OPERATIONS</div>
+          <div class="node node-accent">SV_ASSET_REFERENCE</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node">Finance views</div>
+          <div class="node">Operations views</div>
+          <div class="node">Certified views</div>
+        </div>
+        <div class="arrow">&darr;</div>
+        <div class="level">
+          <div class="node node-primary"><strong>Governed core</strong> · row access (IS_ROLE_IN_SESSION) · tag-based masking</div>
+          <div class="node">QUERY_HISTORY · ACCESS_HISTORY · agent usage</div>
+        </div>
+      </div>
+      <div class="context-box anim-fade">
+        <strong>Pattern:</strong> semantic views are department data products built on secure views. One agent carries one
+        Analyst tool per data product. Grants decide which tools a caller gets; core policies decide which rows and values
+        come back, evaluated on the caller's active roles. External apps call as the person, never as a shared account.
+      </div>
+    </section>
+
+    <section class="slide" id="layers">
+      <h2>A layered platform, one database per layer</h2>
+      <h3>Access roles are database roles; functional roles are what people get</h3>
+      <table class="anim-fade">
+        <thead><tr><th>Layer</th><th>Database</th><th>Access role (database role)</th><th>Granted to</th></tr></thead>
+        <tbody>
+          <tr><td>Governed core</td><td><code>BASINVIEW_CORE</code></td><td><code>CORE_READER</code></td><td>Data product owners, platform analysts. <span class="badge-red">No department role</span></td></tr>
+          <tr><td>Certified reference</td><td><code>BASINVIEW_CERTIFIED</code></td><td><code>CONSUMER</code></td><td>Every employee, contractors</td></tr>
+          <tr><td>Finance data product</td><td><code>BASINVIEW_DP_FINANCE</code></td><td><code>CONSUMER</code></td><td>Finance analysts</td></tr>
+          <tr><td>Operations data product</td><td><code>BASINVIEW_DP_OPERATIONS</code></td><td><code>CONSUMER</code></td><td>Operations engineers (North, South)</td></tr>
+          <tr><td>AI surface</td><td><code>BASINVIEW_AI</code></td><td><code>AGENT_USER</code></td><td>Every employee. <span class="badge-orange">Not contractors</span></td></tr>
+        </tbody>
+      </table>
+      <div class="highlight-box anim-fade" style="margin-top: 1.5rem;">Schemas are <code>WITH MANAGED ACCESS</code>. Each layer is owned by an owner role nobody signs in with, all custom roles roll up to SYSADMIN, and nothing is granted to PUBLIC.</div>
+    </section>
+
+    <section class="slide" id="roles">
+      <h2>Users, functional roles, access roles</h2>
+      <div class="two-col anim-fade">
+        <div class="card"><h4>Grant chain</h4>
+<pre><span class="comment">-- access role holds the object grants</span>
+<span class="keyword">GRANT SELECT ON SEMANTIC VIEW</span> BASINVIEW_DP_FINANCE.ANALYTICS.SV_FINANCE
+  <span class="keyword">TO DATABASE ROLE</span> BASINVIEW_DP_FINANCE.CONSUMER;
+<span class="keyword">GRANT SELECT ON ALL VIEWS IN SCHEMA</span> BASINVIEW_DP_FINANCE.ANALYTICS
+  <span class="keyword">TO DATABASE ROLE</span> BASINVIEW_DP_FINANCE.CONSUMER;
+<span class="comment">-- functional role gets the access role</span>
+<span class="keyword">GRANT DATABASE ROLE</span> BASINVIEW_DP_FINANCE.CONSUMER
+  <span class="keyword">TO ROLE</span> BASINVIEW_FINANCE_ANALYST;
+<span class="comment">-- person gets the functional role</span>
+<span class="keyword">GRANT ROLE</span> BASINVIEW_FINANCE_ANALYST <span class="keyword">TO USER</span> BASINVIEW_FIONA;</pre></div>
+        <div class="card"><h4>Who does what</h4>
+          <ul>
+            <li><b>USERADMIN</b> creates users and roles; <b>SECURITYADMIN</b> builds the hierarchy.</li>
+            <li><b>Owner roles</b> (platform, Finance, Operations, AI) own objects and grant through database roles.</li>
+            <li><b>Data product owners</b> hold <code>CORE_READER</code> so their secure views can read the core.</li>
+            <li><b>People</b> are <code>TYPE = PERSON</code> with an IdP login name and <code>DEFAULT_SECONDARY_ROLES = ()</code>.</li>
+            <li><b>AI admin</b> owns the agents and MCP server and holds no data access.</li>
+          </ul></div>
+      </div>
+    </section>
+
+    <section class="slide" id="permission-flow">
+      <h2>How a request is authorized, step by step</h2>
+      <div class="flow-diagram anim-fade">
+        <div class="flow-step active"><div class="step-label">1 · Identity</div><div class="step-title">Person's token → user + role</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">2 · Agent</div><div class="step-title">USAGE on the agent</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">3 · Tool check</div><div class="step-title">SELECT on each tool's semantic view</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">4 · Generated SQL</div><div class="step-title">Caller's grants on the SV's base objects</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">5 · Policies</div><div class="step-title">Row access + masking on the caller's roles</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">6 · Audit</div><div class="step-title">User, role, objects recorded</div></div>
+      </div>
+      <div class="card-grid anim-fade" style="margin-top: 1.5rem;">
+        <div class="card"><h4>Step 3 happens before the model plans</h4><p>A tool whose semantic view the caller can't SELECT is removed, with warning 399569. The model never sees it.</p></div>
+        <div class="card"><h4>Step 4 runs as the caller</h4><p>Through an agent, Cortex Analyst writes SQL against the semantic view's base objects and runs it with the caller's privileges.</p></div>
+        <div class="card"><h4>Step 5 sees every active role</h4><p>Policies written with <code>IS_ROLE_IN_SESSION</code> evaluate the primary role and any active secondary roles.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="department-data">
+      <h2>Department data without adding row security</h2>
+      <h3>One agent; the grants and the existing core policy do the work</h3>
+      <div class="two-col anim-fade">
+        <div class="card"><h4>Same question, Finance vs Operations</h4>
+          <p><b>"What was total maintenance spend by basin in Q3 2026?"</b></p>
+          <ul>
+            <li>Fiona (Finance): <code>finance_analyst</code> answers. South $1,852,264, North $1,666,906.</li>
+            <li>Omar (Operations): <code>finance_analyst</code> dropped (399569). The agent names the Finance data product he would need and shows no figures.</li>
+          </ul></div>
+        <div class="card"><h4>Same tool and SQL, North vs South</h4>
+          <p><b>"What was oil production by basin in October 2026?"</b></p>
+          <ul>
+            <li>Omar (North): 38,829 bbl, North rows only.</li>
+            <li>Sofia (South): 59,039 bbl, South rows only.</li>
+            <li>The Operations view has no basin filter. The core row access policy filters both.</li>
+          </ul></div>
+      </div>
+      <div class="highlight-box anim-fade" style="margin-top: 1.5rem;">Department scope lives in the data product views (which columns, which filters) and in the existing core policies (which rows, which values). The agent needs neither new policies nor a copy per department.</div>
+    </section>
+
+    <section class="slide" id="department-sql">
+      <h2>The SQL names the department's view</h2>
+      <h3>Recorded from Fiona's run: the semantic view's logical tables are the Finance views</h3>
+<pre class="anim-fade"><span class="keyword">WITH</span> __maintenance <span class="keyword">AS</span> (
+  <span class="keyword">SELECT</span> basin, opened_date, total_cost_usd
+  <span class="keyword">FROM</span> <span class="function">BASINVIEW_DP_FINANCE.ANALYTICS.MAINTENANCE_COST_V</span>
+)
+<span class="keyword">SELECT</span> m.basin, <span class="function">SUM</span>(m.total_cost_usd) <span class="keyword">AS</span> maintenance_cost
+<span class="keyword">FROM</span> __maintenance <span class="keyword">AS</span> m
+<span class="keyword">WHERE</span> m.opened_date &gt;= <span class="string">'2026-07-01'</span> <span class="keyword">AND</span> m.opened_date &lt; <span class="string">'2026-10-01'</span>
+<span class="keyword">GROUP BY</span> m.basin <span class="keyword">ORDER BY</span> maintenance_cost <span class="keyword">DESC NULLS LAST</span> <span class="comment">/* Generated by Cortex */</span>;</pre>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>What Fiona sees</h4><p>The Finance view she is granted. No core table, no core grant needed.</p></div>
+        <div class="card"><h4>What audit sees</h4><p>ACCESS_HISTORY records the view as the direct object and the core table as the base object.</p></div>
+        <div class="card"><h4>How</h4><p>Build each department's semantic view on its secure views, in its own database, owned by the department's owner role.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="core-backed">
+      <h2>Why an agent can seem to reach a core table</h2>
+      <h3>A semantic view built straight on the core, granted to every employee, with no table grants</h3>
+      <table class="anim-fade">
+        <thead><tr><th>Path</th><th>Who</th><th>Result</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td><code>SELECT … FROM SEMANTIC_VIEW(SV_CORE_DIRECT …)</code></td><td>Omar</td><td><span class="badge-green">runs</span> North only, cost masked</td><td>Queried directly, a semantic view behaves like a view: owner's rights on the tables, policies on the caller</td></tr>
+          <tr><td>Agent tool on <code>SV_CORE_DIRECT</code></td><td>Omar</td><td><span class="badge-red">denied</span></td><td>Through an agent the generated SQL reads <code>BASINVIEW_CORE.COST.WORK_ORDER</code> with Omar's own privileges</td></tr>
+          <tr><td>Same, secondary roles off</td><td>Dana (also a core analyst)</td><td><span class="badge-red">denied</span></td><td>Only her primary Operations role is active</td></tr>
+          <tr><td>Same, <code>DEFAULT_SECONDARY_ROLES = ('ALL')</code></td><td>Dana</td><td><span class="badge-orange">runs</span> both basins, cost masked</td><td>Her core analyst role is active and grants the table; policies still apply to every active role</td></tr>
+        </tbody>
+      </table>
+      <div class="warning-box anim-fade" style="margin-top: 1.5rem;"><strong>The usual explanation:</strong> the grant came from a role the user also holds, active as a secondary role, not from the agent. QUERY_HISTORY's ROLE_NAME shows only the primary role, so check SECONDARY_ROLE_STATS in ACCOUNT_USAGE.QUERY_HISTORY.</div>
+    </section>
+
+    <section class="slide" id="policies">
+      <h2>Policies that follow the caller</h2>
+      <div class="two-col anim-fade">
+        <div class="card"><h4>Row access: entitlement table, deny by default</h4>
+<pre><span class="keyword">ALTER ROW ACCESS POLICY</span> GOVERNANCE.BASIN_ACCESS <span class="keyword">SET BODY</span> -&gt;
+  <span class="keyword">EXISTS</span> (<span class="keyword">SELECT</span> 1 <span class="keyword">FROM</span> GOVERNANCE.BASIN_ENTITLEMENT e
+          <span class="keyword">WHERE</span> e.BASIN = BASIN
+            <span class="keyword">AND</span> <span class="function">IS_ROLE_IN_SESSION</span>(e.ROLE_NAME));</pre>
+          <p>Edit entitlement rows, not the policy. A role with no row sees nothing.</p></div>
+        <div class="card"><h4>Masking: on a tag, on the base column</h4>
+<pre><span class="keyword">ALTER TABLE</span> COST.VENDOR_CONTRACT <span class="keyword">MODIFY COLUMN</span> RATE_USD
+  <span class="keyword">SET TAG</span> GOVERNANCE.DATA_SENSITIVITY = <span class="string">'commercial'</span>;
+<span class="comment">-- null unless Finance or the platform admin is in session</span></pre>
+          <p>Every view, semantic view and agent query inherits the mask. Tags can't be set on semantic view attributes.</p></div>
+      </div>
+      <div class="card-grid anim-fade" style="margin-top: 1.5rem;">
+        <div class="card"><h4>Use IS_ROLE_IN_SESSION</h4><p>Not <code>CURRENT_ROLE()</code>: it covers inherited and secondary roles the agent's queries run with.</p></div>
+        <div class="card"><h4>Avoid CASE chains</h4><p><code>CASE</code> stops at the first true branch; combine conditions with <code>OR</code> or use a mapping table.</p></div>
+        <div class="card"><h4>Decide on secondary roles</h4><p><code>DEFAULT_SECONDARY_ROLES = ()</code> for agent users when the selected role should be the limit.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="one-vs-many">
+      <h2>One agent or one per department?</h2>
+      <table class="anim-fade">
+        <thead><tr><th></th><th>One agent, tool per data product</th><th>Agent per department</th></tr></thead>
+        <tbody>
+          <tr><td>Data separation</td><td><span class="badge-green">grants + policies</span></td><td><span class="badge-green">grants + policies</span> (the agent copy adds nothing)</td></tr>
+          <tr><td>Change one instruction</td><td><span class="badge-green">once</span></td><td><span class="badge-red">N times</span>, N test runs</td></tr>
+          <tr><td>Cross-department users</td><td><span class="badge-green">tools combine</span></td><td><span class="badge-orange">switch agents</span></td></tr>
+          <tr><td>When a tool is missing</td><td>Dropped with warning 399569, answer from the rest</td><td>Not applicable</td></tr>
+          <tr><td>Strict gate needed</td><td><code>tool_not_accessible: reject</code> fails the run instead</td><td>n/a</td></tr>
+        </tbody>
+      </table>
+      <div class="highlight-box anim-fade" style="margin-top: 1.5rem;">Separate agents make sense when instructions, models or audiences genuinely differ, not to separate data. Data separation already lives in the grants and policies every path shares.</div>
+    </section>
+
+    <section class="slide" id="front-door">
+      <h2>One front door: a profile over domain agents</h2>
+      <h3>Every department asks one place; each person is routed only where they are entitled</h3>
+      <div class="flow-diagram anim-fade">
+        <div class="flow-step active"><div class="step-label">Intranet app</div><div class="step-title">MCP tool <code>basinview_assist</code>, user's own token</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">Profile</div><div class="step-title"><code>BASINVIEW_ASSIST</code> · agent router</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">Access check</div><div class="step-title">USAGE on each domain agent</div></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-step"><div class="step-label">Domain agent</div><div class="step-title">Finance or Operations, as the caller</div></div>
+      </div>
+      <div class="two-col anim-fade" style="margin-top: 1.5rem;">
+        <div class="card"><h4>Recorded</h4>
+          <ul>
+            <li>Fiona: Operations agent dropped (399569), routed to Finance: South $1,852,264, North $1,666,906, SQL on the Finance view.</li>
+            <li>Omar from the intranet over MCP: routed to Operations, North 38,829 bbl only.</li>
+            <li>Omar asking about spend: Finance dropped; the profile says which domain he needs.</li>
+          </ul></div>
+        <div class="card"><h4>How it's granted</h4>
+          <ul>
+            <li>Everyone gets USAGE on the profile and the MCP server.</li>
+            <li>USAGE on each domain agent goes with the department role that holds the data product.</li>
+            <li>Router descriptions name the domain, never who may use it: every user can read them.</li>
+          </ul></div>
+      </div>
+    </section>
+
+    <section class="slide" id="external-app">
+      <h2>From an external assistant app: REST or MCP, as the person</h2>
+      <div class="two-col anim-fade">
+        <div class="card" style="border-color: var(--green)"><h4>Pass the user's token through</h4>
+          <ul>
+            <li>The app signs people in (for example Entra ID) and forwards the user's own access token.</li>
+            <li>External OAuth maps the <code>upn</code> claim to the user's LOGIN_NAME; the role comes from the token scope.</li>
+            <li><b>REST:</b> <code>agents/FIELD_OPS_ASSISTANT:run</code>. <b>MCP:</b> <code>tools/call field_ops_assistant</code> on <code>FIELD_OPS_MCP</code>.</li>
+            <li>Verified: Fiona over MCP returns the same rows as over REST.</li>
+          </ul></div>
+        <div class="card" style="border-color: var(--red)"><h4>Avoid one shared service account</h4>
+          <ul>
+            <li>The account ends up holding every department role.</li>
+            <li>Verified: Omar's question through a shared account returned Finance spend he is not entitled to.</li>
+            <li>History records the service account, not the person.</li>
+          </ul></div>
+      </div>
+      <div class="context-box anim-fade" style="margin-top: 1.5rem;"><strong>MCP server design:</strong> expose the agent as the only business tool (no <code>SYSTEM_EXECUTE_SQL</code> on the same server). USAGE on the MCP server doesn't grant the agent. Tool results leave Snowflake for the client and its model provider, so decide what the agent may return.</div>
+    </section>
+
+    <section class="slide" id="replay">
+      <h2>See every path: the replay report</h2>
+      <h3><code>report/index.html</code>: recorded from real runs; <code>./demo.sh live</code> runs them live</h3>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>Architecture</h4><p>Every component with its objects, grants and rules; the enforcement boundary marked.</p></div>
+        <div class="card"><h4>Live replay</h4><p>13 scenarios. The diagram lights the path step by step: identity, session roles, tool check, SQL, policies, audit.</p></div>
+        <div class="card"><h4>Role model</h4><p>The role graph read from the account. Select a role to trace what it can reach.</p></div>
+        <div class="card"><h4>Security checks</h4><p>Expected vs actual for each scenario. The recorder fails if any outcome differs.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="practices">
+      <h2>Best practices</h2>
+      <div class="card-grid anim-fade">
+        <div class="card" style="border-color: var(--primary)"><h4>Semantic views as data products</h4><p>On the department's secure views, in its own database. The SQL names those views.</p></div>
+        <div class="card" style="border-color: var(--primary)"><h4>One agent, a tool per product</h4><p>Keep <code>tool_not_accessible: accept</code>; grants choose the tools.</p></div>
+        <div class="card" style="border-color: var(--orange)"><h4>SV grant ≠ table grant</h4><p>Through an agent the SQL runs on the caller's privileges. Grant core-backed semantic views only where you'd grant the tables.</p></div>
+        <div class="card" style="border-color: var(--orange)"><h4>Control secondary roles</h4><p>Decide <code>DEFAULT_SECONDARY_ROLES</code> for agent users; role-scoped tokens limit the session.</p></div>
+        <div class="card" style="border-color: var(--green)"><h4>Pass the person through</h4><p>External OAuth to REST or an agent-only MCP server. No shared accounts.</p></div>
+        <div class="card" style="border-color: var(--green)"><h4>Test as the persona</h4><p>Admin sessions see through policies. Verify as each user and check QUERY_HISTORY.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" id="closing">
+      <h2>Next Steps</h2>
+      <div class="card-grid anim-fade">
+        <div class="card"><h4>1. Map your layers</h4><p>List each department view and the core tables behind it; that list becomes the department's semantic view.</p></div>
+        <div class="card"><h4>2. Run the lab</h4><p><code>./demo.sh setup</code>, <code>build --yes</code> and <code>record --yes</code> reproduce every result here in your account.</p></div>
+        <div class="card"><h4>3. Check secondary roles</h4><p>Review <code>DEFAULT_SECONDARY_ROLES</code> for agent users and switch policies to <code>IS_ROLE_IN_SESSION</code>.</p></div>
+        <div class="card"><h4>4. Wire the external app</h4><p>Create the External OAuth integration (<code>lab/external_oauth.sql</code>) and point the app at REST or the MCP server.</p></div>
+      </div>
+      <div class="highlight-box anim-fade" style="margin-top: 1.5rem;">
+        <strong>One agent can serve every department because Snowflake enforces access on every query the agent runs, as the person who asked.</strong>
+      </div>
+    </section>
+
+    <!-- SLIDES_END -->
+
+  </main>
+
+  <script>
+    // Progress bar
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = (scrollTop / docHeight) * 100;
+      document.querySelector('.progress-bar').style.width = progress + '%';
+    });
+
+    // Scroll animations
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.anim-fade').forEach(el => observer.observe(el));
+
+    // Active nav tracking
+    const sections = document.querySelectorAll('.slide');
+    const navLinks = document.querySelectorAll('.sidebar a');
+
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(section => {
+        const sectionTop = section.offsetTop - 200;
+        if (window.scrollY >= sectionTop) {
+          current = section.getAttribute('id');
+        }
+      });
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === '#' + current) {
+          link.classList.add('active');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Local environment for the lab: notebook, lab scripts, replay recorder and Snowflake CLI.
+# `./demo.sh setup` runs `uv sync` against this file; commit uv.lock with it.
+[project]
+name = "agent-rbac-data-products-lab"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "snowflake-snowpark-python>=1.20",
+    "snowflake-connector-python>=3.12",
+    "snowflake-cli>=3.10",
+    "pandas",
+    "jupyterlab>=4.2",
+    "ipykernel>=6.29",
+    "nbconvert>=7.16",
+    "httpx>=0.27",
+    "PyJWT>=2.8",
+    "cryptography>=42",
+    "PyYAML>=6",
+]
+
+[tool.uv]
+package = false
